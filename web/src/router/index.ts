@@ -1,6 +1,34 @@
 import type { RouteRecordRaw } from 'vue-router'
 import { createRouter, createWebHistory } from 'vue-router'
 
+type RouteLoader = () => Promise<unknown>
+const views = {
+  home: () => import('@/views/home/HomeLanding.vue'),
+  product: () => import('@/views/home/ProductLanding.vue'),
+  about: () => import('@/views/home/AboutLanding.vue'),
+  dashboard: () => import('@/views/drama/WorkbenchDashboard.vue'),
+  agent: () => import('@/views/agent/AgentTransitionPage.vue'),
+  agentResult: () => import('@/views/agent/AgentResultPage.vue'),
+  agentHistory: () => import('@/views/silk-agent/AgentHistory.vue'),
+  projects: () => import('@/views/projects/ProjectList.vue'),
+  projectCreate: () => import('@/views/projects/ProjectCreate.vue'),
+  project: () => import('@/views/projects/ProjectWorkbench.vue'),
+  projectCompliance: () => import('@/views/projects/ProjectCompliance.vue'),
+  projectScript: () => import('@/views/projects/ProjectScript.vue'),
+  projectAssets: () => import('@/views/projects/ProjectAssets.vue'),
+  projectTasks: () => import('@/views/projects/ProjectTasks.vue'),
+  projectEditor: () => import('@/views/editor/MarketingVideoEditor.vue'),
+  compliance: () => import('@/views/compliance/ComplianceAnalysis.vue'),
+  image: () => import('@/views/media-generation/ImageGeneration.vue'),
+  video: () => import('@/views/media-generation/VideoGeneration.vue'),
+  music: () => import('@/views/media-generation/MusicLibrary.vue'),
+  digitalHuman: () => import('@/views/digital-human/DigitalHumanDashboard.vue'),
+  digitalHumanCreate: () => import('@/views/digital-human/DigitalHumanCreate.vue'),
+  analytics: () => import('@/views/analytics/AnalyticsDashboard.vue'),
+  settings: () => import('@/views/settings/SystemSettings.vue'),
+  aiSettings: () => import('@/views/settings/AIConfig.vue')
+} satisfies Record<string, RouteLoader>
+
 const routes: RouteRecordRaw[] = [
   {
     path: '/',
@@ -134,25 +162,38 @@ const routes: RouteRecordRaw[] = [
     path: '/dramas/:dramaId/episode/:episodeNumber/professional',
     name: 'ProfessionalEditor',
     component: () => import('../views/drama/ProfessionalEditor.vue')
-  }
+  },
+  { path: '/dashboard', name: 'Dashboard', redirect: '/dramas' },
+  { path: '/agent/history', name: 'AgentHistory', component: views.agentHistory },
+  { path: '/projects', name: 'ProjectList', component: views.projects },
+  { path: '/projects/create', name: 'ProjectCreate', component: views.projectCreate },
+  { path: '/projects/:id', name: 'ProjectWorkbench', component: views.project },
+  { path: '/projects/:id/compliance', name: 'ProjectCompliance', component: views.projectCompliance },
+  { path: '/projects/:id/script', name: 'ProjectScript', component: views.projectScript },
+  { path: '/projects/:id/assets', name: 'ProjectAssets', component: views.projectAssets },
+  { path: '/projects/:id/editor', name: 'MarketingVideoEditor', component: views.projectEditor },
+  { path: '/projects/:id/tasks', name: 'ProjectTasks', component: views.projectTasks },
+  { path: '/media/image', name: 'ImageGeneration', component: views.image },
+  { path: '/media/video', name: 'VideoGeneration', component: views.video },
+  { path: '/media/music', name: 'MusicLibrary', component: views.music },
+  { path: '/digital-human', name: 'DigitalHumanCenter', component: views.digitalHuman },
+  { path: '/digital-human/create', name: 'DigitalHumanCreate', component: views.digitalHumanCreate },
+  { path: '/settings', name: 'SystemSettings', component: views.settings },
+  { path: '/settings/ai', name: 'AIConfig', component: views.aiSettings },
+  { path: '/product-entry/market', component: () => import('@/views/drama/ProductEntryMarket.vue') },
+  { path: '/product-entry/details', component: () => import('@/views/drama/ProductEntryDetails.vue') },
+  { path: '/product-entry/complete', component: () => import('@/views/drama/ProductEntryComplete.vue') },
+  { path: '/:pathMatch(.*)*', redirect: '/dramas' }
 ]
 
-const router = createRouter({
-  history: createWebHistory(import.meta.env.BASE_URL),
-  routes,
-  scrollBehavior(to) {
-    if (to.hash) {
-      return {
-        el: to.hash,
-        top: 80,
-        behavior: 'smooth'
-      }
-    }
+export const preloadRouteByPath = (path?: string) => {
+  if (!path) return
+  const entry = Object.entries(views).find(([key]) => path.toLowerCase().includes(key.toLowerCase()))
+  if (entry) void entry[1]().catch(() => undefined)
+}
+export const preloadWorkspaceRoutes = () => {
+  ;[views.dashboard, views.agent, views.projects, views.compliance].forEach(loader => void loader().catch(() => undefined))
+}
 
-    return { top: 0, left: 0 }
-  }
-})
-
-// 开源版本 - 无需认证
-
+const router = createRouter({ history: createWebHistory(import.meta.env.BASE_URL), routes, scrollBehavior: () => ({ top: 0 }) })
 export default router

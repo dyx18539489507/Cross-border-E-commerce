@@ -198,7 +198,7 @@ const capabilityCards = [
 ]
 
 const createProject = () => {
-  router.push('/dramas/create')
+  router.push({ path: '/projects/create', query: { source: 'manual' } })
 }
 
 const goHome = () => {

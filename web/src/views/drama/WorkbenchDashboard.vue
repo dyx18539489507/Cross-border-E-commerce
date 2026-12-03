@@ -1,8 +1,11 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { preloadRouteByPath } from '@/router'
 
 import WorkbenchPage from '@/components/common/WorkbenchPage.vue'
+import { workbenchAPI } from '@/api/workbench'
+import type { WorkbenchSummary } from '@/types/workbench'
 import overviewBagIcon from '../../assets/workbench/overview-bag.svg'
 import overviewComplianceIcon from '../../assets/workbench/overview-compliance.svg'
 import overviewMarketIcon from '../../assets/workbench/overview-market.svg'
@@ -41,47 +44,54 @@ type TaskItem = {
   status: string
   meta: string
   tone: TaskStatus
+  path?: string
 }
 
 const router = useRouter()
 const route = useRoute()
 
-const overviewCards: GradientCard[] = [
+const formatTrend = (value = 0) => `+${Math.max(0, Math.round(value))}`
+
+const buildOverviewCards = (summary?: WorkbenchSummary): GradientCard[] => [
   {
-    label: '待处理商品',
-    value: '12',
-    trend: '+3',
+    label: '营销项目',
+    value: String(summary?.overview.totalProjects ?? 0),
+    trend: formatTrend(summary?.trends.totalProjects),
     icon: overviewBagIcon,
     gradient: 'linear-gradient(135deg, #2b7fff 0%, #00b8db 100%)'
   },
   {
-    label: '合规检测完成',
-    value: '156',
-    trend: '+24',
+    label: '生成图片',
+    value: String(summary?.overview.imagesGenerated ?? 0),
+    trend: formatTrend(summary?.trends.imagesGenerated),
     icon: overviewComplianceIcon,
     gradient: 'linear-gradient(135deg, #ad46ff 0%, #f6339a 100%)'
   },
   {
     label: '视频已生成',
-    value: '89',
-    trend: '+15',
+    value: String(summary?.overview.videosGenerated ?? 0),
+    trend: formatTrend(summary?.trends.videosGenerated),
     icon: overviewVideoIcon,
     gradient: 'linear-gradient(135deg, #ff6900 0%, #fb2c36 100%)'
   },
   {
-    label: '覆盖市场',
-    value: '23',
-    trend: '+5',
+    label: '处理中任务',
+    value: String(summary?.overview.processingTasks ?? 0),
+    trend: formatTrend(summary?.trends.processingTasks),
     icon: overviewMarketIcon,
     gradient: 'linear-gradient(135deg, #00c950 0%, #00bc7d 100%)'
   }
 ]
 
+const overviewCards = ref<GradientCard[]>(buildOverviewCards())
+const loading = ref(false)
+const loadError = ref('')
+
 const quickActions: QuickAction[] = [
   {
     label: '录入新商品',
     icon: quickBagIcon,
-    path: '/dramas/create',
+    path: '/dramas/create?source=manual',
     gradient: 'linear-gradient(135deg, #2b7fff 0%, #00b8db 100%)'
   },
   {
@@ -110,88 +120,87 @@ const quickActions: QuickAction[] = [
   }
 ]
 
-const weeklyActivity = [
-  { label: '周一', value: 11 },
-  { label: '周二', value: 18 },
-  { label: '周三', value: 15 },
-  { label: '周四', value: 24 },
-  { label: '周五', value: 21 },
-  { label: '周六', value: 17 },
-  { label: '周日', value: 19 }
-]
+const weeklyActivity = ref([
+  { label: '周一', value: 0 },
+  { label: '周二', value: 0 },
+  { label: '周三', value: 0 },
+  { label: '周四', value: 0 },
+  { label: '周五', value: 0 },
+  { label: '周六', value: 0 },
+  { label: '周日', value: 0 }
+])
 
-const conversionTrend = [
-  { label: '1月', value: 2.4 },
-  { label: '2月', value: 3.2 },
-  { label: '3月', value: 4.1 },
-  { label: '4月', value: 4.8 }
-]
+const conversionTrend = ref([
+  { label: '1月', value: 0 },
+  { label: '2月', value: 0 },
+  { label: '3月', value: 0 },
+  { label: '4月', value: 0 }
+])
 
-const recentTasks: TaskItem[] = [
-  {
-    title: '智能手表 Pro',
-    market: '美国',
-    status: '已完成',
-    meta: '2小时前',
-    tone: 'done'
-  },
-  {
-    title: '无线耳机',
-    market: '德国',
-    status: '进行中',
-    meta: '正在进行',
-    tone: 'progress'
-  },
-  {
-    title: '蓝牙音箱',
-    market: '日本',
-    status: '待处理',
-    meta: '待开始',
-    tone: 'pending'
-  },
-  {
-    title: '充电宝',
-    market: '英国',
-    status: '已完成',
-    meta: '1天前',
-    tone: 'done'
-  }
-]
+const recentTasks = ref<TaskItem[]>([])
+
+const hasAnyData = computed(() =>
+  overviewCards.value.some((card) => Number(card.value) > 0) ||
+  weeklyActivity.value.some((item) => item.value > 0) ||
+  conversionTrend.value.some((item) => item.value > 0) ||
+  recentTasks.value.length > 0
+)
 
 const barChart = computed(() => {
   const coordinates = [
-    { x: 70.2857, y: 125, width: 19, height: 90, labelX: 91.4286 },
-    { x: 123.1429, y: 72.5, width: 19, height: 142.5, labelX: 144.2857 },
-    { x: 176, y: 102.5, width: 19, height: 112.5, labelX: 197.1429 },
-    { x: 228.8571, y: 27.5, width: 19, height: 187.5, labelX: 250 },
-    { x: 281.7143, y: 50, width: 19, height: 165, labelX: 302.8571 },
-    { x: 334.5714, y: 80, width: 19, height: 135, labelX: 355.7143 },
-    { x: 387.4286, y: 65, width: 19, height: 150, labelX: 408.5714 }
+    { x: 70.2857, width: 19, labelX: 91.4286 },
+    { x: 123.1429, width: 19, labelX: 144.2857 },
+    { x: 176, width: 19, labelX: 197.1429 },
+    { x: 228.8571, width: 19, labelX: 250 },
+    { x: 281.7143, width: 19, labelX: 302.8571 },
+    { x: 334.5714, width: 19, labelX: 355.7143 },
+    { x: 387.4286, width: 19, labelX: 408.5714 }
   ]
+  const maxValue = Math.max(1, ...weeklyActivity.value.map((item) => item.value), 28)
 
-  return weeklyActivity.map((item, index) => ({
-    ...item,
-    ...coordinates[index]
-  }))
+  return weeklyActivity.value.map((item, index) => {
+    const height = Math.max(4, Math.min(208, (item.value / maxValue) * 208))
+    return {
+      ...item,
+      ...coordinates[index],
+      y: 214 - height,
+      height
+    }
+  })
 })
 
 const lineChartPoints = computed(() => {
-  const coordinates = [
-    { x: 65, y: 146 },
-    { x: 188.3333, y: 125 },
-    { x: 311.6667, y: 101.375 },
-    { x: 435, y: 83 }
-  ]
+  const xCoordinates = [65, 188.3333, 311.6667, 435]
+  const maxValue = Math.max(1, ...conversionTrend.value.map((item) => item.value), 8)
 
-  return conversionTrend.map((item, index) => ({
-    ...item,
-    ...coordinates[index]
-  }))
+  return conversionTrend.value.map((item, index) => {
+    const y = 214 - Math.min(208, (item.value / maxValue) * 208)
+    return {
+      ...item,
+      x: xCoordinates[index] || 65,
+      y
+    }
+  })
 })
 
 const linePath = computed(() =>
   lineChartPoints.value.map((point, index) => `${index === 0 ? 'M' : 'L'} ${point.x} ${point.y}`).join(' ')
 )
+
+const conversionTrendNote = computed(() => {
+  const points = conversionTrend.value
+  const first = points[0]?.value || 0
+  const last = points[points.length - 1]?.value || 0
+  if (first <= 0 && last <= 0) {
+    return '暂无足够数据计算转化率趋势'
+  }
+  if (first <= 0) {
+    return `转化率提升 ${last.toFixed(1)} 个百分点`
+  }
+  const change = ((last - first) / first) * 100
+  const verb = change >= 0 ? '提升' : '下降'
+  return `转化率${verb} ${Math.abs(change).toFixed(0)}% 相比前期`
+})
 
 const taskIcons: Record<TaskStatus, string> = {
   done: taskDoneIcon,
@@ -204,13 +213,56 @@ function navigateTo(path?: string) {
     return
   }
 
+  preloadRouteByPath(path)
   router.push(path)
 }
 
+async function loadWorkbenchSummary() {
+  loading.value = true
+  loadError.value = ''
+  try {
+    const summary = await workbenchAPI.summary()
+    overviewCards.value = buildOverviewCards(summary)
+    weeklyActivity.value = summary.weeklyActivity?.length ? summary.weeklyActivity : weeklyActivity.value
+    conversionTrend.value = summary.conversionTrend?.length ? summary.conversionTrend : conversionTrend.value
+    recentTasks.value = (summary.recentTasks || []).map((task) => ({
+      ...task,
+      tone: task.tone === 'done' || task.tone === 'progress' ? task.tone : 'pending'
+    }))
+  } catch (error: any) {
+    loadError.value = error?.message || '工作台数据加载失败，请稍后重试。'
+  } finally {
+    loading.value = false
+  }
+}
+
+onMounted(() => {
+  loadWorkbenchSummary()
+})
 </script>
 
 <template>
   <WorkbenchPage active="/dramas" label="工作台">
+      <section class="summary-actions" aria-label="刷新工作台数据">
+        <button type="button" class="refresh-button" :disabled="loading" @click="loadWorkbenchSummary">
+          {{ loading ? '刷新中...' : '刷新数据' }}
+        </button>
+      </section>
+
+      <section v-if="loading || loadError || !hasAnyData" class="dashboard-state-card">
+        <p v-if="loading">正在读取项目、生成任务和内容生产数据...</p>
+        <template v-else-if="loadError">
+          <strong>数据加载失败</strong>
+          <p>{{ loadError }}</p>
+          <button type="button" @click="loadWorkbenchSummary">重试</button>
+        </template>
+        <template v-else>
+          <strong>还没有营销项目数据</strong>
+          <p>录入第一个商品或运行丝路 Agent 后，项目、图片、视频和任务统计会自动更新。</p>
+          <button type="button" @click="navigateTo('/dramas/create?source=manual')">录入商品</button>
+        </template>
+      </section>
+
       <section class="overview-grid" data-node-id="1:11">
         <article
           v-for="card in overviewCards"
@@ -370,7 +422,7 @@ function navigateTo(path?: string) {
 
           <div class="trend-note">
             <img :src="trendNoteIcon" alt="" />
-            <span>转化率提升 100% 相比上季度</span>
+            <span>{{ conversionTrendNote }}</span>
           </div>
         </article>
       </section>
@@ -385,7 +437,8 @@ function navigateTo(path?: string) {
         </div>
 
         <div class="tasks-list">
-          <article v-for="task in recentTasks" :key="task.title" class="task-row">
+          <p v-if="recentTasks.length === 0" class="tasks-list__empty">暂无最近任务</p>
+          <article v-for="task in recentTasks" :key="`${task.title}-${task.meta}`" class="task-row" @click="navigateTo(task.path)">
             <div class="task-row__info">
               <img class="task-row__status-icon" :src="taskIcons[task.tone]" alt="" />
               <div class="task-row__copy">
@@ -405,6 +458,55 @@ function navigateTo(path?: string) {
 </template>
 
 <style scoped>
+.summary-actions {
+  display: flex;
+  justify-content: flex-end;
+  margin-bottom: 20px;
+}
+
+.refresh-button,
+.dashboard-state-card button {
+  border: 0;
+  border-radius: 12px;
+  background: #0a2463;
+  color: #ffffff;
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 600;
+  padding: 10px 16px;
+  cursor: pointer;
+}
+
+.refresh-button:disabled {
+  cursor: not-allowed;
+  opacity: 0.58;
+}
+
+.dashboard-state-card {
+  box-sizing: border-box;
+  margin: -8px 0 24px;
+  padding: 18px 20px;
+  border: 1px solid rgba(6, 182, 212, 0.24);
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.92);
+  color: var(--wb-text);
+  box-shadow: 0 12px 28px -24px rgba(15, 23, 42, 0.28);
+}
+
+.dashboard-state-card strong {
+  display: block;
+  margin-bottom: 6px;
+  color: var(--wb-navy);
+  font-size: 16px;
+  line-height: 24px;
+}
+
+.dashboard-state-card p {
+  margin: 0 0 12px;
+  font-size: 14px;
+  line-height: 22px;
+}
+
 .overview-grid {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -601,6 +703,17 @@ function navigateTo(path?: string) {
   gap: 16px;
 }
 
+.tasks-list__empty {
+  margin: 0;
+  padding: 24px 16px;
+  border-radius: 16px;
+  background: var(--wb-surface);
+  color: var(--wb-text-soft);
+  font-size: 14px;
+  line-height: 22px;
+  text-align: center;
+}
+
 .task-row {
   display: flex;
   align-items: center;
@@ -609,6 +722,7 @@ function navigateTo(path?: string) {
   padding: 16px;
   border-radius: 16px;
   background: var(--wb-surface);
+  cursor: pointer;
 }
 
 .task-row__info {

@@ -1,0 +1,77 @@
+app:
+  name: "Legacy Compatibility API"
+  version: "1.0.0"
+  debug: true
+  language: "zh"  # 系统语言：zh(中文) 或 en(英文)
+
+server:
+  port: 5679
+  host: "0.0.0.0"
+  cors_origins:
+    - "http://localhost:3013"
+  read_timeout: 600
+  write_timeout: 600
+
+database:
+  type: "sqlite"
+  path: "./data/drama_generator.db"
+  max_idle: 10
+  max_open: 100
+
+storage:
+  type: "local"
+  local_path: "./data/storage"
+  base_url: "http://localhost:5679/static"
+
+ai:
+  default_text_provider: "openai"
+  default_image_provider: "openai"
+  default_video_provider: "doubao"
+
+volcengine:
+  access_key_id: ""
+  secret_access_key: ""
+  region: "cn-north-1"
+  service: "cv"
+  visual_host: "visual.volcengineapi.com"
+  speech:
+    app_id: ""
+    token: ""
+    cluster: "volcano_tts"
+    endpoint: "https://openspeech.bytedance.com/api/v1/tts"
+    submit_endpoint: "https://openspeech.bytedance.com/api/v3/tts/submit"
+    query_endpoint: "https://openspeech.bytedance.com/api/v3/tts/query"
+    resource_id: "volc.service_type.10029"
+    namespace: "BidirectionalTTS"
+    voice_type: ""
+
+compliance:
+  enabled: true
+  base_url: "https://ark.cn-beijing.volces.com/api/v3"
+  endpoint: "/chat/completions"
+  api_key: "3ff8f8b3-5112-4954-8e27-27c35bd3fab6"
+  model: "deepseek-v3-2-251201"
+
+sfx:
+  default_limit: 20
+  request_timeout: 30
+  freesound:
+    client_id: ""
+    api_key: ""
+    base_url: "https://freesound.org/apiv2"
+  pixabay:
+    api_key: ""
+    base_url: "https://pixabay.com"
+  translation:
+    enabled: false
+    app_id: ""
+    api_key: ""
+    endpoint: "https://openapi.youdao.com/api"
+    from: "auto"
+    to: "zh-CHS"
+
+# 分发网关（可选，用于接入真实社媒发布）
+# 设置以下环境变量后，一键分发会向网关发起真实发布请求：
+# DISTRIBUTION_GATEWAY_URL=https://your-distribution-gateway/api/publish
+# DISTRIBUTION_GATEWAY_TOKEN=your-token
+# DISTRIBUTION_GATEWAY_TIMEOUT_SECONDS=30

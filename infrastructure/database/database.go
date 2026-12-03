@@ -97,8 +97,17 @@ func AutoMigrate(db *gorm.DB) error {
 		&models.Asset{},
 		&models.CharacterLibrary{},
 		&models.CustomVoice{},
+		&models.Timeline{},
+		&models.TimelineTrack{},
+		&models.TimelineClip{},
+		&models.ClipTransition{},
+		&models.ClipEffect{},
 
 		// 任务管理
 		&models.AsyncTask{},
+		&models.SilkroadAgentSession{},
+
+		// 通知中心
+		&models.Notification{},
 	)
 }

@@ -1,3 +1,10 @@
+<!--
+/**
+ * 模块说明：数字丝路商品录入第一步。
+ * 业务场景：用户手动创建商品资料，或从 Agent 结果页带入已识别的商品基础信息。
+ * 核心职责：采集商品名称、品类、品牌和图片，写入统一商品草稿并进入目标市场步骤。
+ */
+-->
 <template>
   <div class="product-entry-page">
     <header class="product-entry-header">
@@ -22,6 +29,8 @@
               :class="{ 'product-entry-nav__item--active': item.active }"
               :style="{ width: item.width }"
               :aria-current="item.active ? 'page' : undefined"
+              @pointerenter="preloadRouteByPath(item.path)"
+              @focus="preloadRouteByPath(item.path)"
               @click="handleNavClick(item.path)"
             >
               {{ item.label }}
@@ -221,7 +230,7 @@
                       <img :src="imagePreviewUrl" alt="商品预览" class="upload-zone__preview-image" />
                       <div class="upload-zone__preview-copy">
                         <strong>{{ imageName || '已选择商品图片' }}</strong>
-                        <span>已完成图片上传，可点击替换或移除当前图片</span>
+                        <span>{{ isUploadingImage ? '正在上传商品图片...' : '已完成图片上传，可点击替换或移除当前图片' }}</span>
                         <div class="upload-zone__preview-actions">
                           <span class="upload-zone__preview-link">点击替换</span>
                           <span
@@ -339,8 +348,18 @@ import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } 
 import { ElMessage } from 'element-plus'
 import { useRoute, useRouter } from 'vue-router'
 import { ALL_COUNTRIES, formatMarkets } from '@/constants/countries'
-import { peekCreateDramaDraft, saveCreateDramaDraft } from '@/utils/createDramaDraft'
+import { clearCreateDramaDraft, peekCreateDramaDraft, saveCreateDramaDraft } from '@/utils/createDramaDraft'
+import { preloadRouteByPath } from '@/router'
+import { uploadAPI } from '@/api/upload'
+import {
+  readProductEntryBasicInfo,
+  readProductEntryDraft,
+  saveProductEntryBasicInfo,
+  saveProductDraft,
+  startManualProductDraft
+} from '@/utils/productEntryDraft'
 import type { CreateDramaRequest } from '@/types/drama'
+import type { ProductEntryBasicInfo } from '@/utils/productEntryDraft'
 import arrowRightIcon from '@/assets/figma/product-entry/arrow-right.svg'
 import chevronDownIcon from '@/assets/figma/product-entry/chevron-down.svg'
 import stepBasicIcon from '@/assets/figma/product-entry/step-basic.svg'
@@ -348,21 +367,11 @@ import stepCompleteIcon from '@/assets/figma/product-entry/step-complete.svg'
 import stepDetailIcon from '@/assets/figma/product-entry/step-detail.svg'
 import uploadIcon from '@/assets/figma/product-entry/upload.svg'
 
-interface ProductEntryDraft {
-  version?: number
-  title: string
-  category: string
-  categoryPrimary?: string
-  categorySecondary?: string
-  brand: string
-}
-
 interface CategorySearchResult {
   primary: string
   secondary: string
 }
 
-const PRODUCT_ENTRY_DRAFT_KEY = 'drama:create:product-entry:basic'
 const MAX_UPLOAD_SIZE = 5 * 1024 * 1024
 const ACCEPTED_IMAGE_TYPES = new Set(['image/jpeg', 'image/png'])
 
@@ -374,6 +383,7 @@ const categorySearchInputRef = ref<HTMLInputElement | null>(null)
 const categoryCascaderRef = ref<HTMLElement | null>(null)
 const imagePreviewUrl = ref('')
 const imageName = ref('')
+const isUploadingImage = ref(false)
 const isDragOver = ref(false)
 const isCategoryCascaderOpen = ref(false)
 const categorySearchKeyword = ref('')
@@ -388,7 +398,8 @@ const form = reactive({
   markets: [] as string[],
   description: '',
   material: '',
-  sellingPoints: ''
+  sellingPoints: '',
+  productImage: ''
 })
 
 const errors = reactive({
@@ -617,51 +628,49 @@ const persistStepDraft = () => {
     return
   }
 
-  const draft: ProductEntryDraft = {
-    version: 2,
+  // 第一页只负责基础资料，但会同步旧创建草稿，让后续合规页可以继续复用现有后端接口。
+  const draft: ProductEntryBasicInfo = {
     title: form.title,
     category: getResolvedCategory(),
     categoryPrimary: form.categoryPrimary,
     categorySecondary: form.categorySecondary,
-    brand: form.brand
+    brand: form.brand,
+    productImage: form.productImage
   }
 
-  window.sessionStorage.setItem(PRODUCT_ENTRY_DRAFT_KEY, JSON.stringify(draft))
+  saveProductEntryBasicInfo(draft)
+  saveProductDraft({
+    description: form.description,
+    targetMarket: form.markets.join('、'),
+    materialSpec: form.material,
+    coreSellingPoints: form.sellingPoints.split(/[、；;\n]/).map(value => value.trim()).filter(Boolean)
+  })
   saveCreateDramaDraft(getCompatibleDraft())
 }
 
 const restoreStepDraft = () => {
-  if (typeof window === 'undefined') {
-    return
-  }
-
-  const raw = window.sessionStorage.getItem(PRODUCT_ENTRY_DRAFT_KEY)
-  let basic: Partial<ProductEntryDraft> = {}
-  try {
-    if (raw) basic = JSON.parse(raw) || {}
-  } catch {
-    window.sessionStorage.removeItem(PRODUCT_ENTRY_DRAFT_KEY)
-  }
-
+  const productDraft = readProductEntryDraft()
+  const basic = readProductEntryBasicInfo()
   const request = peekCreateDramaDraft()
-  if (request && request.title !== basic.title) {
-    basic = { title: request.title, category: request.genre, brand: request.tags }
-  }
-  form.title = typeof basic.title === 'string' ? basic.title : ''
-  const category = typeof basic.category === 'string' ? basic.category : ''
+  form.title = basic.title || request?.title || ''
+  const category = basic.category || request?.genre || ''
   const [primary = '', secondary = ''] = category.split('/').map(value => value.trim())
-  form.categoryPrimary = typeof basic.categoryPrimary === 'string' ? basic.categoryPrimary : primary
-  form.categorySecondary = typeof basic.categorySecondary === 'string' ? basic.categorySecondary : secondary
+  form.categoryPrimary = basic.categoryPrimary || primary
+  form.categorySecondary = basic.categorySecondary || secondary
   form.category = getResolvedCategory()
-  form.brand = typeof basic.brand === 'string' ? basic.brand : ''
-  if (request) {
-    form.markets = [...request.target_country]
-    // The original basic-only form synthesized a description from category and brand.
-    const oldDescription = [form.category, form.brand].filter(Boolean).join(' / ')
-    const basicOnly = !basic.version && !form.markets.length && request.description === oldDescription
-    form.description = basicOnly ? '' : request.description
-    form.material = request.material_composition || ''
-    form.sellingPoints = request.marketing_selling_points || ''
+  form.brand = basic.brand || request?.tags || ''
+  form.productImage = basic.productImage || ''
+  const sameProduct = request?.title === form.title ? request : null
+  const savedMarkets = productDraft.targetMarket ? productDraft.targetMarket.split('、') : sameProduct?.target_country || []
+  form.markets = savedMarkets.map(value => ALL_COUNTRIES.find(country =>
+    country.value === value || country.code === value || country.label === value || country.name === value
+  )?.value || value)
+  form.description = productDraft.description || sameProduct?.description || ''
+  form.material = productDraft.materialSpec || sameProduct?.material_composition || ''
+  form.sellingPoints = productDraft.coreSellingPoints.join('、') || sameProduct?.marketing_selling_points || ''
+  if (form.productImage) {
+    imagePreviewUrl.value = form.productImage
+    imageName.value = productDraft.source === 'agent' ? 'Agent 商品图片' : '已保存商品图片'
   }
 }
 
@@ -670,7 +679,9 @@ const revokeImagePreview = () => {
     return
   }
 
-  URL.revokeObjectURL(imagePreviewUrl.value)
+  if (imagePreviewUrl.value.startsWith('blob:')) {
+    URL.revokeObjectURL(imagePreviewUrl.value)
+  }
   imagePreviewUrl.value = ''
 }
 
@@ -730,7 +741,7 @@ const validateVisibleFields = () => {
   return fields.every(field => !errors[field])
 }
 
-const applySelectedFile = (file: File) => {
+const applySelectedFile = async (file: File) => {
   if (!ACCEPTED_IMAGE_TYPES.has(file.type)) {
     ElMessage.error('仅支持 JPG、PNG 格式的图片')
     return
@@ -741,9 +752,34 @@ const applySelectedFile = (file: File) => {
     return
   }
 
-  revokeImagePreview()
-  imagePreviewUrl.value = URL.createObjectURL(file)
-  imageName.value = file.name
+  if (isUploadingImage.value) {
+    ElMessage.info('图片正在上传，请稍候')
+    return
+  }
+
+  try {
+    isUploadingImage.value = true
+    const localPreview = URL.createObjectURL(file)
+    revokeImagePreview()
+    imagePreviewUrl.value = localPreview
+    imageName.value = file.name
+    const uploaded = await uploadAPI.uploadFile(file, { category: 'product-images' })
+    // 商品主图保存后端 URL，而不是浏览器 Data URL，后续合规、内容生成和剪辑页都能跨页面复用同一份素材。
+    revokeImagePreview()
+    imagePreviewUrl.value = uploaded.url
+    form.productImage = uploaded.url
+    imageName.value = uploaded.filename || file.name
+    persistStepDraft()
+    ElMessage.success('商品图片已上传')
+  } catch {
+    revokeImagePreview()
+    form.productImage = ''
+    imageName.value = ''
+    persistStepDraft()
+    ElMessage.error('图片上传失败，请重新选择')
+  } finally {
+    isUploadingImage.value = false
+  }
 }
 
 const openFileDialog = () => {
@@ -757,7 +793,7 @@ const handleFileChange = (event: Event) => {
     return
   }
 
-  applySelectedFile(file)
+  void applySelectedFile(file)
   target.value = ''
 }
 
@@ -768,12 +804,14 @@ const handleDrop = (event: DragEvent) => {
     return
   }
 
-  applySelectedFile(file)
+  void applySelectedFile(file)
 }
 
 const removeImage = () => {
   imageName.value = ''
+  form.productImage = ''
   revokeImagePreview()
+  persistStepDraft()
 }
 
 const handleNextStep = () => {
@@ -782,6 +820,10 @@ const handleNextStep = () => {
     return
   }
 
+  if (isUploadingImage.value) {
+    ElMessage.info('请等待商品图片上传完成')
+    return
+  }
   persistStepDraft()
   if (currentStep.value === steps.length - 1) {
     router.push('/compliance')
@@ -791,10 +833,11 @@ const handleNextStep = () => {
 }
 
 const handleNavClick = (path: string) => {
-  if (!path) {
+  if (!path || path === router.currentRoute.value.path) {
     return
   }
 
+  preloadRouteByPath(path)
   router.push(path)
 }
 
@@ -807,6 +850,10 @@ const handleDocumentClick = (event: MouseEvent) => {
   }
 }
 
+if (route.query.source === 'manual' && currentStep.value === 0) {
+  startManualProductDraft()
+  clearCreateDramaDraft()
+}
 restoreStepDraft()
 watch(currentStep, index => {
   const missing = steps.findIndex(step => step.required.some(field => problems.value[field]))

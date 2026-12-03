@@ -1,3 +1,10 @@
+<!--
+/**
+ * 模块说明：数字丝路数据分析展示页。
+ * 业务场景：商品出海内容发布后，运营人员需要查看曝光、点击、转化、市场分布和 AI 优化建议。
+ * 核心职责：调用后端 analytics 汇总接口展示项目、素材、成片和分发形成的真实/估算运营指标。
+ */
+-->
 <template>
   <div class="data-analysis-page">
     <header class="data-analysis-header">
@@ -22,6 +29,8 @@
               :class="{ 'data-analysis-nav__item--active': item.active }"
               :style="{ width: item.width }"
               :aria-current="item.active ? 'page' : undefined"
+              @pointerenter="preloadRouteByPath(item.path)"
+              @focus="preloadRouteByPath(item.path)"
               @click="handleNavClick(item.path)"
             >
               {{ item.label }}
@@ -32,7 +41,26 @@
     </header>
 
     <main class="data-analysis-main" aria-label="数据分析">
-      <div class="data-analysis-shell">
+      <div class="data-analysis-shell" v-loading="loading">
+        <section class="analytics-hero">
+          <div class="analytics-hero__note">
+            当前数据基于平台内营销项目、素材生成、成片与分发记录估算；广告消耗、真实转化率、店铺销售额等需接入 TikTok Shop、Amazon、Shopee 等平台后进一步增强。
+          </div>
+        </section>
+
+        <section v-if="errorMessage || (!loading && isEmpty)" class="analytics-state-card">
+          <template v-if="errorMessage">
+            <strong>数据加载失败</strong>
+            <p>{{ errorMessage }}</p>
+            <button type="button" @click="loadAnalytics">重试</button>
+          </template>
+          <template v-else>
+            <strong>暂无可分析数据</strong>
+            <p>创建营销项目并生成图片、视频或成片后，数据趋势、市场分布和 AI 建议会自动更新。</p>
+            <button type="button" @click="router.push('/dramas/create?source=manual')">录入商品</button>
+          </template>
+        </section>
+
         <section class="metrics-grid">
           <article
             v-for="card in metricCards"
@@ -104,7 +132,7 @@
                     <polyline
                       v-for="series in trendSeries"
                       :key="series.name"
-                      :points="trendPoints"
+                      :points="seriesPoints(series)"
                       fill="none"
                       :stroke="series.color"
                       :stroke-width="series.width"
@@ -112,7 +140,7 @@
                       stroke-linejoin="round"
                       :opacity="series.opacity"
                     />
-                    <g v-for="point in trendPointNodes" :key="point.x">
+                    <g v-for="point in trendPointNodes" :key="point.key">
                       <circle :cx="point.x" :cy="point.y" r="5" fill="#ffffff" stroke="#ff7a18" stroke-width="2.25" />
                       <circle :cx="point.x" :cy="point.y" r="2.2" fill="#ff7a18" />
                     </g>
@@ -174,11 +202,11 @@
                     <div class="bar-chart__pair">
                       <span
                         class="bar-chart__bar bar-chart__bar--view"
-                        :style="{ height: `${getChartHeight(item.views, 60000)}px` }"
+                        :style="{ height: `${getChartHeight(item.views, videoChartMax)}px` }"
                       ></span>
                       <span
                         class="bar-chart__bar bar-chart__bar--conversion"
-                        :style="{ height: `${getChartHeight(item.conversions, 60000)}px` }"
+                        :style="{ height: `${getChartHeight(item.conversions, videoChartMax)}px` }"
                       ></span>
                     </div>
                     <span class="bar-chart__label">{{ item.name }}</span>
@@ -262,110 +290,133 @@
 
 <script setup lang="ts">
 import { getWorkbenchNav, vScrollActiveTab } from '@/utils/workbenchNavigation'
+import { computed, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
-
-type MetricIcon = 'eye' | 'spark' | 'cart' | 'coin'
-type InsightIcon = 'growth' | 'audience' | 'video'
-type AccentTone = 'blue' | 'purple' | 'orange' | 'green'
+import { analyticsAPI } from '@/api/analytics'
+import { preloadRouteByPath } from '@/router'
+import NotificationBell from '@/components/common/NotificationBell.vue'
+import type {
+  AnalyticsInsight,
+  AnalyticsMarketShare,
+  AnalyticsMetricCard,
+  AnalyticsRecommendation,
+  AnalyticsTrendSeries,
+  AnalyticsVideoBar
+} from '@/types/analytics'
 
 const router = useRouter()
 const brandLogo = '/logo_circle.png'
 
 const navItems = getWorkbenchNav('/analytics')
 
-const metricCards: ReadonlyArray<{
-  icon: MetricIcon
-  label: string
-  value: string
-  trend: string
-  tone: AccentTone
-}> = [
-  { icon: 'eye', label: '总曝光量', value: '125.4K', trend: '+24.5%', tone: 'blue' },
-  { icon: 'spark', label: '点击率', value: '8.7%', trend: '+12.3%', tone: 'purple' },
-  { icon: 'cart', label: '转化率', value: '4.2%', trend: '+18.7%', tone: 'orange' },
-  { icon: 'coin', label: 'ROI', value: '3.8x', trend: '+25.4%', tone: 'green' }
-]
+const loading = ref(false)
+const errorMessage = ref('')
 
-const trendYAxis = ['26000', '19500', '13000', '6500', '0'] as const
-const trendXAxis = ['04-12', '04-13', '04-14', '04-15', '04-16', '04-17', '04-18'] as const
-const trendSeries = [
-  { name: '曝光', color: '#19b9dc', width: 2.3, opacity: 0.7 },
-  { name: '点击', color: '#7c3aed', width: 2.6, opacity: 0.72 },
-  { name: '转化', color: '#ff7a18', width: 3.1, opacity: 1 }
-] as const
-const trendPointNodes = [
-  { x: 0, y: 94.4 },
-  { x: 61.67, y: 65.35 },
-  { x: 123.33, y: 79.88 },
-  { x: 185, y: 37.22 },
-  { x: 246.67, y: 58.09 },
-  { x: 308.33, y: 25.42 },
-  { x: 370, y: 0 }
-] as const
-const trendPoints = trendPointNodes.map((point) => `${point.x},${point.y}`).join(' ')
+const metricCards = ref<AnalyticsMetricCard[]>([])
 
-const marketShare = [
-  { name: '美国', value: '42%', color: '#18b5d5' },
-  { name: '德国', value: '18%', color: '#7a3fe8' },
-  { name: '日本', value: '15%', color: '#ff7a18' },
-  { name: '英国', value: '12%', color: '#14b97f' },
-  { name: '其他', value: '13%', color: '#64748b' }
-] as const
+const trendXAxis = ref<string[]>([])
+const trendSeries = ref<AnalyticsTrendSeries[]>([])
 
-const videoYAxis = ['60000', '45000', '30000', '15000', '0'] as const
-const videoBars = [
-  { name: '视频A', views: 47000, conversions: 45000 },
-  { name: '视频B', views: 40500, conversions: 39000 },
-  { name: '视频C', views: 33000, conversions: 32000 },
-  { name: '视频D', views: 29500, conversions: 29000 }
-] as const
+const trendMax = computed(() => {
+  const values = trendSeries.value.flatMap((series) => series.data)
+  return Math.max(1, ...values)
+})
 
-const insights: ReadonlyArray<{
-  icon: InsightIcon
-  tone: AccentTone
-  title: string
-  description: string
-}> = [
-  {
-    icon: 'growth',
-    tone: 'green',
-    title: '转化率提升显著',
-    description: '相比上周提升18.7%，建议继续优化当前营销策略'
-  },
-  {
-    icon: 'audience',
-    tone: 'blue',
-    title: '美国市场表现最佳',
-    description: '占总转化的42%，建议增加美国市场投放预算'
-  },
-  {
-    icon: 'video',
-    tone: 'orange',
-    title: '视频完播率待提升',
-    description: '平均完播率62%，建议优化视频前3秒内容以提升留存'
+const trendYAxis = computed(() => {
+  const max = Math.ceil(trendMax.value / 4) * 4
+  return [max, max * 0.75, max * 0.5, max * 0.25, 0].map((value) => String(Math.round(value)))
+})
+
+const marketShare = ref<AnalyticsMarketShare[]>([])
+
+const videoBars = ref<AnalyticsVideoBar[]>([])
+
+const videoChartMax = computed(() => {
+  const values = videoBars.value.flatMap((item) => [item.views, item.conversions])
+  return Math.max(1, Math.ceil(Math.max(...values, 1) / 1000) * 1000)
+})
+
+const videoYAxis = computed(() => [
+  String(videoChartMax.value),
+  String(Math.round(videoChartMax.value * 0.75)),
+  String(Math.round(videoChartMax.value * 0.5)),
+  String(Math.round(videoChartMax.value * 0.25)),
+  '0'
+])
+
+const insights = ref<AnalyticsInsight[]>([])
+
+const recommendations = ref<AnalyticsRecommendation[]>([])
+
+const isEmpty = computed(() => {
+  const metricHasValue = metricCards.value.some((item) => !['0', '0%', '0.0%', '0.0x'].includes(String(item.value)))
+  const trendHasValue = trendSeries.value.some((series) => series.data.some((value) => value > 0))
+  const marketHasValue = marketShare.value.some((item) => item.name !== '暂无市场数据' && item.value !== '0%')
+  const videoHasValue = videoBars.value.some((item) => item.views > 0 || item.conversions > 0)
+  return !metricHasValue && !trendHasValue && !marketHasValue && !videoHasValue
+})
+
+const mapTrendPoint = (value: number, index: number, total: number) => {
+  const x = total <= 1 ? 0 : Number(((index / (total - 1)) * 370).toFixed(2))
+  const y = Number((236 - (value / trendMax.value) * 236).toFixed(2))
+  return { key: `${index}-${x}-${y}`, x, y }
+}
+
+const seriesPoints = (series: AnalyticsTrendSeries) => {
+  return series.data
+    .map((value, index) => {
+      const point = mapTrendPoint(value, index, series.data.length)
+      return `${point.x},${point.y}`
+    })
+    .join(' ')
+}
+
+const trendPointNodes = computed(() => {
+  const highlightSeries = trendSeries.value[trendSeries.value.length - 1]
+  if (!highlightSeries) {
+    return []
   }
-] as const
-
-const recommendations = [
-  {
-    title: '📊 投放策略优化',
-    description: '建议在美国市场增加30%预算，同时优化德国市场的内容本地化以提升转化率'
-  },
-  {
-    title: '🎬 内容创意优化',
-    description: '视频A表现最佳，建议制作相似风格的变体版本，并在前3秒突出核心卖点'
-  }
-] as const
+  return highlightSeries.data.map((value, index) => mapTrendPoint(value, index, highlightSeries.data.length))
+})
 
 const handleNavClick = (path: string) => {
-  if (!path) {
+  if (!path || path === router.currentRoute.value.path) {
     return
   }
 
+  preloadRouteByPath(path)
   router.push(path)
 }
 
+/**
+ * 功能：把指标值映射为图表柱高。
+ * 参数：value 为当前指标；max 为图表刻度上限。
+ * 返回：按 236px 画布高度计算出的柱状图高度。
+ */
 const getChartHeight = (value: number, max: number) => Number(((value / max) * 236).toFixed(2))
+
+const loadAnalytics = async () => {
+  loading.value = true
+  errorMessage.value = ''
+  try {
+    const summary = await analyticsAPI.summary()
+    metricCards.value = summary.metricCards || []
+    trendXAxis.value = summary.trendXAxis || []
+    trendSeries.value = summary.trendSeries || []
+    marketShare.value = summary.marketShare || []
+    videoBars.value = summary.videoBars || []
+    insights.value = summary.insights || []
+    recommendations.value = summary.recommendations || []
+  } catch (error: any) {
+    errorMessage.value = error?.message || '数据分析接口暂时不可用，请稍后重试。'
+  } finally {
+    loading.value = false
+  }
+}
+
+onMounted(() => {
+  void loadAnalytics()
+})
 </script>
 
 <style scoped>
@@ -537,6 +588,70 @@ const getChartHeight = (value: number, max: number) => Number(((value / max) * 2
   display: flex;
   flex-direction: column;
   gap: 32px;
+}
+
+.analytics-hero {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.analytics-hero h1 {
+  font-family: 'Urbanist', 'Noto Sans SC', 'PingFang SC', sans-serif;
+  font-size: 30px;
+  line-height: 36px;
+  font-weight: 700;
+  color: #0a2463;
+}
+
+.analytics-hero p {
+  color: #45556c;
+  font-size: 16px;
+  line-height: 24px;
+}
+
+.analytics-hero__note {
+  max-width: 880px;
+  padding: 10px 12px;
+  border: 1px solid rgba(25, 185, 220, 0.28);
+  border-radius: 8px;
+  background: rgba(25, 185, 220, 0.08);
+  color: #486073;
+  font-size: 13px;
+  line-height: 20px;
+}
+
+.analytics-state-card {
+  padding: 20px 22px;
+  border: 1px solid rgba(25, 185, 220, 0.26);
+  border-radius: 12px;
+  background: #ffffff;
+  color: #45556c;
+}
+
+.analytics-state-card strong {
+  display: block;
+  margin-bottom: 6px;
+  color: #0a2463;
+  font-size: 17px;
+  line-height: 24px;
+}
+
+.analytics-state-card p {
+  margin: 0 0 14px;
+  font-size: 14px;
+  line-height: 22px;
+}
+
+.analytics-state-card button {
+  border: 0;
+  border-radius: 10px;
+  background: #0a2463;
+  color: #ffffff;
+  padding: 10px 16px;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
 }
 
 .metrics-grid {
