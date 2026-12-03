@@ -17,7 +17,7 @@ import { BeianFooter } from '@/components/common'
 const route = useRoute()
 const showFooter = computed(
   () =>
-    !['Home', 'Product', 'Pricing', 'About', 'AgentResult', 'DramaList', 'DramaCreate', 'ComplianceAnalysis', 'DataAnalysis', 'EpisodeWorkflowNew', 'ScriptEdit', 'StoryboardEdit', 'DramaScriptStage', 'Generation', 'TimelineEditor'].includes(
+    !['Home', 'Product', 'Pricing', 'About', 'AgentResult', 'DramaList', 'DramaCreate', 'ComplianceAnalysis', 'PublishCenter', 'DataAnalysis', 'EpisodeWorkflowNew', 'ScriptEdit', 'StoryboardEdit', 'DramaScriptStage', 'Generation', 'TimelineEditor'].includes(
       String(route.name ?? '')
     )
 )

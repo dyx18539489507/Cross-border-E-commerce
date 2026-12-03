@@ -13,7 +13,7 @@
             </span>
           </button>
 
-          <nav class="data-analysis-nav" aria-label="主导航">
+          <nav v-scroll-active-tab class="data-analysis-nav" aria-label="主导航">
             <button
               v-for="item in navItems"
               :key="item.label"
@@ -28,23 +28,11 @@
             </button>
           </nav>
         </div>
-
-        <div class="data-analysis-header__right">
-          <button type="button" class="header-icon-button" aria-label="通知">
-            <img :src="bellIcon" alt="" />
-            <span class="header-icon-button__dot"></span>
-          </button>
-        </div>
       </div>
     </header>
 
-    <main class="data-analysis-main">
+    <main class="data-analysis-main" aria-label="数据分析">
       <div class="data-analysis-shell">
-        <section class="analytics-hero">
-          <h1>数据分析中心</h1>
-          <p>全链路数据追踪，AI智能优化建议</p>
-        </section>
-
         <section class="metrics-grid">
           <article
             v-for="card in metricCards"
@@ -273,7 +261,7 @@
 </template>
 
 <script setup lang="ts">
-import bellIcon from '@/assets/figma/product-entry/bell.svg'
+import { getWorkbenchNav, vScrollActiveTab } from '@/utils/workbenchNavigation'
 import { useRouter } from 'vue-router'
 
 type MetricIcon = 'eye' | 'spark' | 'cart' | 'coin'
@@ -283,15 +271,7 @@ type AccentTone = 'blue' | 'purple' | 'orange' | 'green'
 const router = useRouter()
 const brandLogo = '/logo_circle.png'
 
-const navItems = [
-  { label: '工作台', path: '/dramas', active: false, width: '66px' },
-  { label: '商品录入', path: '/dramas/create', active: false, width: '80px' },
-  { label: '合规分析', path: '/compliance', active: false, width: '80px' },
-  { label: '脚本/分镜', path: '/workspace/script', active: false, width: '92px' },
-  { label: '内容创作', path: '/workspace/content', active: false, width: '80px' },
-  { label: '视频剪辑', path: '/workspace/timeline', active: false, width: '80px' },
-  { label: '数据分析', path: '/analytics', active: true, width: '80px' }
-] as const
+const navItems = getWorkbenchNav('/analytics')
 
 const metricCards: ReadonlyArray<{
   icon: MetricIcon
@@ -545,42 +525,6 @@ const getChartHeight = (value: number, max: number) => Number(((value / max) * 2
   box-shadow: inset 0 0 0 1px rgba(103, 116, 255, 0.08);
 }
 
-.data-analysis-header__right {
-  display: flex;
-  align-items: center;
-  gap: 16px;
-  flex-shrink: 0;
-}
-
-.header-icon-button {
-  position: relative;
-  width: 36px;
-  height: 36px;
-  border: none;
-  border-radius: 12px;
-  background: transparent;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  cursor: pointer;
-}
-
-.header-icon-button img {
-  width: 20px;
-  height: 20px;
-  display: block;
-}
-
-.header-icon-button__dot {
-  position: absolute;
-  top: 6px;
-  right: 6px;
-  width: 8px;
-  height: 8px;
-  border-radius: 999px;
-  background: #ff7a18;
-}
-
 .data-analysis-main {
   width: min(100%, 1075px);
   margin: 0 auto;
@@ -593,26 +537,6 @@ const getChartHeight = (value: number, max: number) => Number(((value / max) * 2
   display: flex;
   flex-direction: column;
   gap: 32px;
-}
-
-.analytics-hero {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.analytics-hero h1 {
-  font-family: 'Urbanist', 'Noto Sans SC', 'PingFang SC', sans-serif;
-  font-size: 30px;
-  line-height: 36px;
-  font-weight: 700;
-  color: #0a2463;
-}
-
-.analytics-hero p {
-  color: #45556c;
-  font-size: 16px;
-  line-height: 24px;
 }
 
 .metrics-grid {

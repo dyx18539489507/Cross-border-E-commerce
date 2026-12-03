@@ -350,6 +350,7 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, reactive, ref, watch } from 'vue'
 import { ElMessage } from 'element-plus'
+import { getPlatformLabel, getJobStatusText, getResultStatusText } from '@/utils/distributionLabels'
 import { distributionAPI } from '@/api/distribution'
 import type {
   CreateDistributionRequest,
@@ -741,25 +742,6 @@ const isJobPending = (status: DistributionJobStatus) => {
   return status === 'pending' || status === 'processing' || status === 'scheduled'
 }
 
-const getJobStatusText = (status: DistributionJobStatus) => {
-  switch (status) {
-    case 'pending':
-      return '待处理'
-    case 'scheduled':
-      return '已排期'
-    case 'processing':
-      return '处理中'
-    case 'completed':
-      return '全部成功'
-    case 'partially_failed':
-      return '部分失败'
-    case 'failed':
-      return '失败'
-    default:
-      return status
-  }
-}
-
 const getJobStatusType = (status: DistributionJobStatus) => {
   switch (status) {
     case 'completed':
@@ -777,23 +759,6 @@ const getJobStatusType = (status: DistributionJobStatus) => {
   }
 }
 
-const getResultStatusText = (status: DistributionResultStatus) => {
-  switch (status) {
-    case 'pending':
-      return '待处理'
-    case 'scheduled':
-      return '已排期'
-    case 'processing':
-      return '处理中'
-    case 'success':
-      return '成功'
-    case 'failed':
-      return '失败'
-    default:
-      return status
-  }
-}
-
 const getResultStatusType = (status: DistributionResultStatus) => {
   switch (status) {
     case 'success':
@@ -807,15 +772,6 @@ const getResultStatusType = (status: DistributionResultStatus) => {
     default:
       return 'info'
   }
-}
-
-const getPlatformLabel = (platform: string) => {
-  const labels: Record<string, string> = {
-    pinterest: 'Pinterest',
-    reddit: 'Reddit',
-    discord: 'Discord'
-  }
-  return labels[platform] || platform
 }
 
 const getResultTargetLabel = (result: DistributionResult) => {

@@ -13,7 +13,7 @@
             </span>
           </button>
 
-          <nav class="product-entry-nav" aria-label="主导航">
+          <nav v-scroll-active-tab class="product-entry-nav" aria-label="主导航">
             <button
               v-for="item in navItems"
               :key="item.label"
@@ -28,105 +28,43 @@
             </button>
           </nav>
         </div>
-
-        <div class="product-entry-header__right">
-          <div ref="notificationRef" class="notification-center">
-            <button
-              type="button"
-              class="header-icon-button"
-              aria-label="通知"
-              :aria-expanded="showNotifications"
-              aria-haspopup="dialog"
-              @click="toggleNotifications"
-            >
-              <img :src="bellIcon" alt="" />
-              <span v-if="unreadNotificationCount" class="header-icon-button__dot">
-                {{ unreadNotificationCount }}
-              </span>
-            </button>
-
-            <section v-if="showNotifications" class="notification-popover" aria-label="消息通知">
-              <div class="notification-popover__head">
-                <div>
-                  <strong>消息通知</strong>
-                  <span>{{ unreadNotificationCount }} 条未读消息</span>
-                </div>
-                <button type="button" class="notification-popover__link" @click="markAllNotificationsRead">
-                  全部已读
-                </button>
-              </div>
-
-              <div class="notification-list">
-                <article
-                  v-for="notice in notifications"
-                  :key="notice.id"
-                  class="notification-item"
-                  :class="{ 'notification-item--unread': !notice.read }"
-                >
-                  <span class="notification-item__status" aria-hidden="true"></span>
-                  <div class="notification-item__body">
-                    <div class="notification-item__title-row">
-                      <strong>{{ notice.title }}</strong>
-                      <span>{{ notice.time }}</span>
-                    </div>
-                    <p>{{ notice.content }}</p>
-                    <div class="notification-item__actions">
-                      <button type="button" @click="openNotification(notice.id)">
-                        查看
-                      </button>
-                      <button type="button" @click="dismissNotification(notice.id)">
-                        忽略
-                      </button>
-                    </div>
-                  </div>
-                </article>
-
-                <p v-if="notifications.length === 0" class="notification-empty">暂无新的消息</p>
-              </div>
-            </section>
-          </div>
-        </div>
       </div>
     </header>
 
-    <main class="product-entry-main">
+    <main class="product-entry-main" aria-label="商品录入">
       <div class="product-entry-shell">
         <div class="product-entry-layout">
-          <section class="product-entry-head">
-            <h1 class="product-entry-head__title">商品信息录入</h1>
-            <p class="product-entry-head__subtitle">填写商品基本信息，开启智能合规检测与内容生成流程</p>
-          </section>
-
           <section class="product-entry-steps" aria-label="步骤进度">
             <div
               v-for="(step, index) in steps"
               :key="step.label"
               class="product-entry-step"
               :class="{ 'product-entry-step--last': index === steps.length - 1 }"
+              :aria-current="index === currentStep ? 'step' : undefined"
             >
               <div class="product-entry-step__lead">
                 <span
                   class="product-entry-step__icon"
-                  :class="{ 'product-entry-step__icon--active': step.active }"
+                  :class="{ 'product-entry-step__icon--active': index <= currentStep }"
                 >
                   <img :src="step.icon" alt="" />
                 </span>
                 <span
                   class="product-entry-step__label"
-                  :class="{ 'product-entry-step__label--active': step.active }"
+                  :class="{ 'product-entry-step__label--active': index <= currentStep }"
                 >
                   {{ step.label }}
                 </span>
               </div>
 
               <span v-if="index !== steps.length - 1" class="product-entry-step__line" aria-hidden="true">
-                <span class="product-entry-step__line-fill"></span>
+                <span v-if="index < currentStep" class="product-entry-step__line-fill"></span>
               </span>
             </div>
           </section>
 
           <section class="product-entry-card">
-            <div class="product-entry-card__body">
+            <div v-if="currentStep === 0" class="product-entry-card__body">
               <div class="field-block">
                 <label class="field-block__label" for="product-name">
                   商品名称
@@ -308,13 +246,83 @@
               </div>
             </div>
 
+            <div v-else-if="currentStep === 1" class="product-entry-card__body">
+              <div class="field-block">
+                <label class="field-block__label" for="target-markets">
+                  目标市场 <span class="field-block__required">*</span>
+                </label>
+                <el-select
+                  id="target-markets"
+                  v-model="form.markets"
+                  class="market-select"
+                  multiple
+                  filterable
+                  :filter-method="filterMarkets"
+                  :reserve-keyword="false"
+                  placeholder="搜索国家或地区，可多选"
+                  :aria-invalid="!!errors.markets"
+                  @change="handleTextInput('markets')"
+                  @visible-change="marketSearch = ''"
+                >
+                  <el-option v-for="country in filteredMarkets" :key="country.code" :value="country.value" :label="country.label" />
+                </el-select>
+                <p v-if="errors.markets" class="field-block__error" role="alert">{{ errors.markets }}</p>
+              </div>
+              <div class="field-block">
+                <span id="popular-market-label" class="field-block__label">常用市场</span>
+                <div class="market-shortcuts" role="group" aria-labelledby="popular-market-label">
+                  <button
+                    v-for="country in popularMarkets"
+                    :key="country.code"
+                    type="button"
+                    :aria-pressed="form.markets.includes(country.code)"
+                    @click="toggleMarket(country.code)"
+                  >{{ country.name }}</button>
+                </div>
+              </div>
+              <div class="field-block">
+                <label class="field-block__label" for="product-description">
+                  商品描述 <span class="field-block__required">*</span>
+                </label>
+                <textarea
+                  id="product-description"
+                  v-model="form.description"
+                  class="field-block__control"
+                  :class="{ 'field-block__control--error': errors.description }"
+                  rows="3"
+                  maxlength="500"
+                  placeholder="介绍商品的用途、功能或规格"
+                  @input="handleTextInput('description')"
+                ></textarea>
+                <p v-if="errors.description" class="field-block__error" role="alert">{{ errors.description }}</p>
+              </div>
+              <div class="field-block">
+                <label class="field-block__label" for="product-material">材质与成分</label>
+                <input id="product-material" v-model="form.material" class="field-block__control" maxlength="200" placeholder="例如：铝合金表壳、硅胶表带" @input="persistStepDraft" />
+              </div>
+              <div class="field-block">
+                <label class="field-block__label" for="product-selling-points">核心卖点</label>
+                <textarea id="product-selling-points" v-model="form.sellingPoints" class="field-block__control" rows="2" maxlength="200" placeholder="填写准备在推广内容中使用的卖点" @input="persistStepDraft"></textarea>
+              </div>
+            </div>
+
+            <div v-else class="product-entry-card__body">
+              <h2 class="review-heading">核对商品信息</h2>
+              <dl class="entry-review">
+                <template v-for="item in reviewItems" :key="item.label">
+                  <dt>{{ item.label }}</dt>
+                  <dd>{{ item.value }}</dd>
+                </template>
+              </dl>
+            </div>
+
             <div class="product-entry-card__footer">
-              <button type="button" class="footer-button footer-button--ghost" disabled>
+              <button type="button" class="footer-button footer-button--ghost" :disabled="currentStep === 0" @click="router.push(stepRoute(currentStep - 1))">
                 上一步
               </button>
 
               <button type="button" class="footer-button footer-button--primary" @click="handleNextStep">
-                <span>下一步</span>
+                <span>{{ currentStep === steps.length - 1 ? '进入合规分析' : '下一步' }}</span>
                 <img :src="arrowRightIcon" alt="" />
               </button>
             </div>
@@ -326,35 +334,27 @@
 </template>
 
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
+import { getWorkbenchNav, vScrollActiveTab } from '@/utils/workbenchNavigation'
+import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { ElMessage } from 'element-plus'
-import { useRouter } from 'vue-router'
-import { saveCreateDramaDraft } from '@/utils/createDramaDraft'
+import { useRoute, useRouter } from 'vue-router'
+import { ALL_COUNTRIES, formatMarkets } from '@/constants/countries'
+import { peekCreateDramaDraft, saveCreateDramaDraft } from '@/utils/createDramaDraft'
 import type { CreateDramaRequest } from '@/types/drama'
 import arrowRightIcon from '@/assets/figma/product-entry/arrow-right.svg'
-import bellIcon from '@/assets/figma/product-entry/bell.svg'
 import chevronDownIcon from '@/assets/figma/product-entry/chevron-down.svg'
 import stepBasicIcon from '@/assets/figma/product-entry/step-basic.svg'
 import stepCompleteIcon from '@/assets/figma/product-entry/step-complete.svg'
 import stepDetailIcon from '@/assets/figma/product-entry/step-detail.svg'
-import stepMarketIcon from '@/assets/figma/product-entry/step-market.svg'
 import uploadIcon from '@/assets/figma/product-entry/upload.svg'
 
 interface ProductEntryDraft {
+  version?: number
   title: string
   category: string
   categoryPrimary?: string
   categorySecondary?: string
   brand: string
-}
-
-interface HeaderNotification {
-  id: number
-  title: string
-  content: string
-  time: string
-  read: boolean
-  path?: string
 }
 
 interface CategorySearchResult {
@@ -367,74 +367,69 @@ const MAX_UPLOAD_SIZE = 5 * 1024 * 1024
 const ACCEPTED_IMAGE_TYPES = new Set(['image/jpeg', 'image/png'])
 
 const router = useRouter()
+const route = useRoute()
 const brandLogo = '/logo_circle.png'
 const fileInputRef = ref<HTMLInputElement | null>(null)
 const categorySearchInputRef = ref<HTMLInputElement | null>(null)
-const notificationRef = ref<HTMLElement | null>(null)
 const categoryCascaderRef = ref<HTMLElement | null>(null)
 const imagePreviewUrl = ref('')
 const imageName = ref('')
 const isDragOver = ref(false)
-const showNotifications = ref(false)
 const isCategoryCascaderOpen = ref(false)
 const categorySearchKeyword = ref('')
-
-const notifications = ref<HeaderNotification[]>([
-  {
-    id: 1,
-    title: '商品信息待完善',
-    content: '补充品牌或商品图后，AI 合规分析会给出更准确的准入风险。',
-    time: '刚刚',
-    read: false
-  },
-  {
-    id: 2,
-    title: '合规检测准备就绪',
-    content: '基本信息保存后，可进入目标市场选择并启动合规分析。',
-    time: '10 分钟前',
-    read: false,
-    path: '/compliance'
-  },
-  {
-    id: 3,
-    title: '素材规范提醒',
-    content: '商品图片建议使用清晰主图，支持 JPG、PNG，单张不超过 5MB。',
-    time: '今天',
-    read: true
-  }
-])
-
-const unreadNotificationCount = computed(() => notifications.value.filter((notice) => !notice.read).length)
+const marketSearch = ref('')
 
 const form = reactive({
   title: '',
   category: '',
   categoryPrimary: '',
   categorySecondary: '',
-  brand: ''
+  brand: '',
+  markets: [] as string[],
+  description: '',
+  material: '',
+  sellingPoints: ''
 })
 
 const errors = reactive({
   title: '',
-  category: ''
+  category: '',
+  markets: '',
+  description: ''
 })
 
-const navItems = [
-  { label: '工作台', path: '/dramas', active: false, width: '66px' },
-  { label: '商品录入', path: '/dramas/create', active: true, width: '80px' },
-  { label: '合规分析', path: '/compliance', active: false, width: '80px' },
-  { label: '脚本/分镜', path: '/workspace/script', active: false, width: '92px' },
-  { label: '内容创作', path: '/workspace/content', active: false, width: '80px' },
-  { label: '视频剪辑', path: '/workspace/timeline', active: false, width: '80px' },
-  { label: '数据分析', path: '/analytics', active: false, width: '80px' }
-] as const
+const navItems = getWorkbenchNav('/dramas/create')
 
 const steps = [
-  { label: '基本信息', icon: stepBasicIcon, active: true },
-  { label: '目标市场', icon: stepMarketIcon, active: false },
-  { label: '商品详情', icon: stepDetailIcon, active: false },
-  { label: '完成', icon: stepCompleteIcon, active: false }
+  { key: 'basic', label: '基本信息', icon: stepBasicIcon, required: ['title', 'category'] },
+  { key: 'details', label: '商品详情', icon: stepDetailIcon, required: ['markets', 'description'] },
+  { key: 'complete', label: '完成', icon: stepCompleteIcon, required: [] }
 ] as const
+
+const currentStep = computed(() => Math.max(0, steps.findIndex(step => step.key === route.params.step)))
+const stepRoute = (index: number) => ({
+  name: 'DramaCreate',
+  params: { step: index === 0 ? '' : steps[index].key }
+})
+const problems = computed(() => ({
+  title: form.title.trim() ? '' : '请输入商品名称',
+  category: form.categoryPrimary && form.categorySecondary ? '' : '请选择完整的一级和二级商品品类',
+  markets: form.markets.length ? '' : '请至少选择一个目标市场',
+  description: form.description.trim() ? '' : '请输入商品描述'
+}))
+
+const popularMarkets = ['US', 'DE', 'JP', 'GB', 'FR', 'AU'].map(code =>
+  ALL_COUNTRIES.find(country => country.code === code)!
+)
+const filteredMarkets = computed(() =>
+  ALL_COUNTRIES.filter(country => country.searchText.includes(marketSearch.value.trim().toLowerCase()))
+)
+const filterMarkets = (query: string) => { marketSearch.value = query }
+
+const toggleMarket = (code: string) => {
+  form.markets = form.markets.includes(code) ? form.markets.filter(value => value !== code) : [...form.markets, code]
+  handleTextInput('markets')
+}
 
 const categoryGroups = [
   {
@@ -597,12 +592,22 @@ const getResolvedCategory = () => {
 
 const resolvedCategoryLabel = computed(() => getResolvedCategory())
 
+const reviewItems = computed(() => [
+  { label: '商品名称', value: form.title },
+  { label: '品类', value: resolvedCategoryLabel.value },
+  { label: '品牌', value: form.brand },
+  { label: '目标市场', value: formatMarkets(form.markets) },
+  { label: '商品描述', value: form.description.trim() },
+  { label: '材质与成分', value: form.material.trim() },
+  { label: '核心卖点', value: form.sellingPoints.trim() }
+].filter(item => item.value))
+
 const getCompatibleDraft = (): CreateDramaRequest => ({
   title: form.title.trim(),
-  description: [getResolvedCategory(), form.brand.trim()].filter(Boolean).join(' / '),
-  target_country: [],
-  material_composition: '',
-  marketing_selling_points: '',
+  description: form.description.trim(),
+  target_country: [...form.markets],
+  material_composition: form.material.trim(),
+  marketing_selling_points: form.sellingPoints.trim(),
   genre: getResolvedCategory() || undefined,
   tags: form.brand.trim() || undefined
 })
@@ -613,6 +618,7 @@ const persistStepDraft = () => {
   }
 
   const draft: ProductEntryDraft = {
+    version: 2,
     title: form.title,
     category: getResolvedCategory(),
     categoryPrimary: form.categoryPrimary,
@@ -630,21 +636,32 @@ const restoreStepDraft = () => {
   }
 
   const raw = window.sessionStorage.getItem(PRODUCT_ENTRY_DRAFT_KEY)
-  if (!raw) {
-    return
-  }
-
+  let basic: Partial<ProductEntryDraft> = {}
   try {
-    const draft = JSON.parse(raw) as Partial<ProductEntryDraft>
-    form.title = typeof draft.title === 'string' ? draft.title : ''
-    const savedCategory = typeof draft.category === 'string' ? draft.category : ''
-    const [savedPrimary = '', savedSecondary = ''] = savedCategory.split('/').map((item) => item.trim())
-    form.categoryPrimary = typeof draft.categoryPrimary === 'string' ? draft.categoryPrimary : savedPrimary
-    form.categorySecondary = typeof draft.categorySecondary === 'string' ? draft.categorySecondary : savedSecondary
-    form.category = getResolvedCategory()
-    form.brand = typeof draft.brand === 'string' ? draft.brand : ''
+    if (raw) basic = JSON.parse(raw) || {}
   } catch {
     window.sessionStorage.removeItem(PRODUCT_ENTRY_DRAFT_KEY)
+  }
+
+  const request = peekCreateDramaDraft()
+  if (request && request.title !== basic.title) {
+    basic = { title: request.title, category: request.genre, brand: request.tags }
+  }
+  form.title = typeof basic.title === 'string' ? basic.title : ''
+  const category = typeof basic.category === 'string' ? basic.category : ''
+  const [primary = '', secondary = ''] = category.split('/').map(value => value.trim())
+  form.categoryPrimary = typeof basic.categoryPrimary === 'string' ? basic.categoryPrimary : primary
+  form.categorySecondary = typeof basic.categorySecondary === 'string' ? basic.categorySecondary : secondary
+  form.category = getResolvedCategory()
+  form.brand = typeof basic.brand === 'string' ? basic.brand : ''
+  if (request) {
+    form.markets = [...request.target_country]
+    // The original basic-only form synthesized a description from category and brand.
+    const oldDescription = [form.category, form.brand].filter(Boolean).join(' / ')
+    const basicOnly = !basic.version && !form.markets.length && request.description === oldDescription
+    form.description = basicOnly ? '' : request.description
+    form.material = request.material_composition || ''
+    form.sellingPoints = request.marketing_selling_points || ''
   }
 }
 
@@ -708,19 +725,9 @@ const selectCategoryResult = (result: CategorySearchResult) => {
 }
 
 const validateVisibleFields = () => {
-  let valid = true
-
-  if (!form.title.trim()) {
-    errors.title = '请输入商品名称'
-    valid = false
-  }
-
-  if (!form.categoryPrimary.trim() || !form.categorySecondary.trim()) {
-    errors.category = '请选择完整的一级和二级商品品类'
-    valid = false
-  }
-
-  return valid
+  const fields = steps[currentStep.value].required
+  for (const field of fields) errors[field] = problems.value[field]
+  return fields.every(field => !errors[field])
 }
 
 const applySelectedFile = (file: File) => {
@@ -776,7 +783,11 @@ const handleNextStep = () => {
   }
 
   persistStepDraft()
-  router.push('/compliance')
+  if (currentStep.value === steps.length - 1) {
+    router.push('/compliance')
+  } else {
+    router.push(stepRoute(currentStep.value + 1))
+  }
 }
 
 const handleNavClick = (path: string) => {
@@ -787,38 +798,8 @@ const handleNavClick = (path: string) => {
   router.push(path)
 }
 
-const toggleNotifications = () => {
-  showNotifications.value = !showNotifications.value
-}
-
-const markAllNotificationsRead = () => {
-  notifications.value = notifications.value.map((notice) => ({ ...notice, read: true }))
-}
-
-const dismissNotification = (id: number) => {
-  notifications.value = notifications.value.filter((notice) => notice.id !== id)
-}
-
-const openNotification = (id: number) => {
-  const notice = notifications.value.find((item) => item.id === id)
-  if (!notice) {
-    return
-  }
-
-  notice.read = true
-  showNotifications.value = false
-
-  if (notice.path) {
-    router.push(notice.path)
-  }
-}
-
 const handleDocumentClick = (event: MouseEvent) => {
   const target = event.target as Node
-
-  if (showNotifications.value && notificationRef.value && !notificationRef.value.contains(target)) {
-    showNotifications.value = false
-  }
 
   if (isCategoryCascaderOpen.value && categoryCascaderRef.value && !categoryCascaderRef.value.contains(target)) {
     isCategoryCascaderOpen.value = false
@@ -826,8 +807,15 @@ const handleDocumentClick = (event: MouseEvent) => {
   }
 }
 
+restoreStepDraft()
+watch(currentStep, index => {
+  const missing = steps.findIndex(step => step.required.some(field => problems.value[field]))
+  if (route.name === 'DramaCreate' && missing >= 0 && index > missing) {
+    void router.replace(stepRoute(missing))
+  }
+}, { immediate: true })
+
 onMounted(() => {
-  restoreStepDraft()
   document.addEventListener('click', handleDocumentClick)
 })
 
@@ -948,6 +936,7 @@ onBeforeUnmount(() => {
 }
 
 .product-entry-nav__item {
+  flex: 0 0 auto;
   height: 32px;
   border: none;
   border-radius: 12px;
@@ -974,240 +963,6 @@ onBeforeUnmount(() => {
   background: linear-gradient(90deg, rgba(6, 182, 212, 0.1) 0%, rgba(124, 58, 237, 0.1) 100%);
 }
 
-.product-entry-header__right {
-  width: 188px;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  flex: 0 0 auto;
-}
-
-.notification-center {
-  position: relative;
-  margin-left: auto;
-}
-
-.header-icon-button {
-  position: relative;
-  width: 36px;
-  height: 36px;
-  border: none;
-  border-radius: 12px;
-  background: transparent;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  cursor: pointer;
-  transition: background-color 180ms ease;
-}
-
-.header-icon-button:hover {
-  background: rgba(241, 245, 249, 0.92);
-}
-
-.header-icon-button img {
-  width: 20px;
-  height: 20px;
-  display: block;
-}
-
-.header-icon-button__dot {
-  position: absolute;
-  top: 2px;
-  left: 22px;
-  min-width: 18px;
-  height: 18px;
-  padding: 0 5px;
-  border-radius: 999px;
-  background: #f97316;
-  border: 2px solid #ffffff;
-  color: #ffffff;
-  font-size: 10px;
-  font-weight: 700;
-  line-height: 14px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  box-shadow: 0 8px 16px rgba(249, 115, 22, 0.22);
-}
-
-.notification-popover {
-  position: absolute;
-  top: calc(100% + 14px);
-  right: 0;
-  width: 340px;
-  border: 1px solid rgba(226, 232, 240, 0.96);
-  border-radius: 16px;
-  background: rgba(255, 255, 255, 0.98);
-  box-shadow:
-    0 24px 48px rgba(15, 23, 42, 0.14),
-    0 8px 18px rgba(15, 23, 42, 0.08);
-  overflow: hidden;
-}
-
-.notification-popover::before {
-  content: '';
-  position: absolute;
-  top: -7px;
-  right: 18px;
-  width: 14px;
-  height: 14px;
-  background: #ffffff;
-  border-top: 1px solid rgba(226, 232, 240, 0.96);
-  border-left: 1px solid rgba(226, 232, 240, 0.96);
-  transform: rotate(45deg);
-}
-
-.notification-popover__head {
-  position: relative;
-  z-index: 1;
-  padding: 18px 18px 14px;
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 16px;
-  border-bottom: 1px solid #eef2f7;
-}
-
-.notification-popover__head div {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-
-.notification-popover__head strong {
-  color: #0a2463;
-  font-size: 16px;
-  font-weight: 700;
-  line-height: 22px;
-}
-
-.notification-popover__head span {
-  color: #64748b;
-  font-size: 12px;
-  line-height: 18px;
-}
-
-.notification-popover__link {
-  border: none;
-  padding: 2px 0;
-  background: transparent;
-  color: #2563eb;
-  font-size: 13px;
-  font-weight: 600;
-  line-height: 20px;
-  cursor: pointer;
-  white-space: nowrap;
-}
-
-.notification-popover__link:hover {
-  color: #0a2463;
-}
-
-.notification-list {
-  position: relative;
-  z-index: 1;
-  max-height: 360px;
-  overflow-y: auto;
-}
-
-.notification-item {
-  display: grid;
-  grid-template-columns: 8px 1fr;
-  gap: 10px;
-  padding: 14px 18px;
-  border-bottom: 1px solid #f1f5f9;
-  background: #ffffff;
-}
-
-.notification-item:last-child {
-  border-bottom: none;
-}
-
-.notification-item--unread {
-  background: linear-gradient(90deg, rgba(6, 182, 212, 0.08) 0%, rgba(124, 58, 237, 0.06) 100%);
-}
-
-.notification-item__status {
-  width: 8px;
-  height: 8px;
-  margin-top: 7px;
-  border-radius: 999px;
-  background: #cbd5e1;
-}
-
-.notification-item--unread .notification-item__status {
-  background: #f97316;
-}
-
-.notification-item__body {
-  min-width: 0;
-}
-
-.notification-item__title-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-}
-
-.notification-item__title-row strong {
-  min-width: 0;
-  color: #0a2463;
-  font-size: 14px;
-  font-weight: 700;
-  line-height: 20px;
-}
-
-.notification-item__title-row span {
-  color: #90a1b9;
-  font-size: 12px;
-  line-height: 18px;
-  white-space: nowrap;
-}
-
-.notification-item p {
-  margin: 4px 0 0;
-  color: #45556c;
-  font-size: 13px;
-  line-height: 20px;
-}
-
-.notification-item__actions {
-  margin-top: 10px;
-  display: flex;
-  align-items: center;
-  gap: 12px;
-}
-
-.notification-item__actions button {
-  border: none;
-  padding: 0;
-  background: transparent;
-  color: #2563eb;
-  font-size: 13px;
-  font-weight: 600;
-  line-height: 20px;
-  cursor: pointer;
-}
-
-.notification-item__actions button:last-child {
-  color: #64748b;
-}
-
-.notification-item__actions button:hover {
-  color: #0a2463;
-}
-
-.notification-empty {
-  margin: 0;
-  padding: 28px 18px;
-  color: #64748b;
-  font-size: 14px;
-  line-height: 22px;
-  text-align: center;
-}
-
 
 .product-entry-main {
   width: 100%;
@@ -1223,32 +978,10 @@ onBeforeUnmount(() => {
   background: linear-gradient(180deg, #f8fafc 0%, #ffffff 100%);
 }
 
-.product-entry-head {
-  width: 960px;
-  margin: 0 auto;
-}
-
-.product-entry-head__title {
-  margin: 0;
-  color: #0a2463;
-  font-family: 'Urbanist', 'Noto Sans SC', 'PingFang SC', sans-serif;
-  font-size: 30px;
-  font-weight: 700;
-  line-height: 36px;
-}
-
-.product-entry-head__subtitle {
-  margin: 8px 0 0;
-  color: #45556c;
-  font-size: 16px;
-  font-weight: 400;
-  line-height: 24px;
-}
-
 .product-entry-steps {
   width: 960px;
   height: 76px;
-  margin: 28px auto 0;
+  margin: 0 auto;
   display: flex;
   align-items: flex-start;
 }
@@ -1297,6 +1030,10 @@ onBeforeUnmount(() => {
   width: 24px;
   height: 24px;
   display: block;
+}
+
+.product-entry-step__icon--active img {
+  filter: brightness(0) invert(1);
 }
 
 .product-entry-step__label {
@@ -1411,6 +1148,69 @@ onBeforeUnmount(() => {
   color: #e11d48;
   font-size: 13px;
   line-height: 18px;
+}
+
+textarea.field-block__control {
+  height: auto;
+  min-height: 78px;
+  line-height: 1.5;
+  resize: vertical;
+  font-family: inherit;
+}
+
+.market-select :deep(.el-select__wrapper) {
+  min-height: 50px;
+  border-radius: 16px;
+  background-color: #f8fafc;
+  box-shadow: 0 0 0 1px #e2e8f0 inset;
+  padding-inline: 16px;
+}
+
+.market-select :deep(.el-select__wrapper.is-focused) {
+  box-shadow: 0 0 0 1px #7c3aed inset;
+}
+
+.market-shortcuts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.market-shortcuts button {
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+  padding: 8px 18px;
+  color: #45556c;
+  background: #fff;
+  font: inherit;
+  cursor: pointer;
+}
+
+.market-shortcuts button[aria-pressed="true"] {
+  border-color: #7c3aed;
+  color: #0a2463;
+  background: #f4f1ff;
+}
+
+.review-heading {
+  margin: 0;
+  color: #0a2463;
+  font-size: 20px;
+}
+
+.entry-review {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 14px 24px;
+  margin: 0;
+  color: #45556c;
+}
+
+.entry-review dd {
+  margin: 0;
+  color: #0a2463;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }
 
 .product-entry-grid {
@@ -1781,6 +1581,9 @@ onBeforeUnmount(() => {
   width: 96px;
   background: #f1f5f9;
   color: #0a2463;
+}
+
+.footer-button--ghost:disabled {
   opacity: 0.5;
   cursor: not-allowed;
 }
@@ -1810,7 +1613,6 @@ onBeforeUnmount(() => {
     padding-inline: 20px;
   }
 
-  .product-entry-head,
   .product-entry-steps,
   .product-entry-card {
     width: 100%;
@@ -1818,47 +1620,16 @@ onBeforeUnmount(() => {
 }
 
 @media (max-width: 900px) {
-  .product-entry-header {
-    height: auto;
-  }
-
   .product-entry-header__inner {
-    height: auto;
-    padding-block: 12px;
-    align-items: flex-start;
-    flex-direction: column;
-  }
-
-  .product-entry-header__left,
-  .product-entry-header__right {
-    width: 100%;
-  }
-
-  .product-entry-header__right {
-    justify-content: flex-end;
-  }
-
-  .notification-popover {
-    right: 0;
-  }
-
-  .product-entry-layout {
-    padding-top: 140px;
-  }
-
-  .product-entry-steps {
-    display: grid;
-    height: auto;
-    gap: 20px;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    padding-inline: 16px;
   }
 
   .product-entry-step {
-    padding-right: 0;
+    gap: 8px;
   }
 
   .product-entry-step__line {
-    display: none;
+    margin-right: 8px;
   }
 
   .product-entry-grid {
@@ -1873,12 +1644,7 @@ onBeforeUnmount(() => {
 
 @media (max-width: 640px) {
   .product-entry-layout {
-    padding: 148px 16px 24px;
-  }
-
-  .product-entry-head__title {
-    font-size: 28px;
-    line-height: 34px;
+    padding: 92px 16px 24px;
   }
 
   .product-entry-card__body {
@@ -1969,22 +1735,6 @@ onBeforeUnmount(() => {
 
   .upload-zone {
     padding: 24px 20px;
-  }
-
-  .notification-center {
-    position: static;
-  }
-
-  .notification-popover {
-    position: fixed;
-    top: 78px;
-    right: 16px;
-    left: 16px;
-    width: auto;
-  }
-
-  .notification-popover::before {
-    right: 22px;
   }
 }
 </style>

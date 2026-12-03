@@ -9,7 +9,7 @@
 
     <div class="home-shell">
       <header class="home-header">
-        <button type="button" class="brand-lockup" @click="scrollToHero">
+        <button type="button" class="brand-lockup" aria-label="返回首页" @click="router.push('/')">
           <span class="brand-lockup__mark">
             <img src="/logo_circle.png" alt="" class="brand-lockup__logo" />
           </span>
@@ -28,7 +28,7 @@
       </header>
 
       <main class="home-main">
-        <section ref="heroSection" class="hero-section section-anchor">
+        <section class="hero-section section-anchor">
           <div class="hero-section__inner">
             <div class="hero-section__badge">{{ t('drama.homeKicker') }}</div>
 
@@ -321,7 +321,6 @@ import { ALL_COUNTRIES } from '@/constants/countries'
 const router = useRouter()
 const { t, locale } = useI18n()
 
-const heroSection = ref<HTMLElement | null>(null)
 const projectsSection = ref<HTMLElement | null>(null)
 
 const loading = ref(false)
@@ -435,13 +434,6 @@ const getStatusLabel = (status?: string) => {
     default:
       return t('drama.status.draft')
   }
-}
-
-const scrollToHero = () => {
-  heroSection.value?.scrollIntoView({
-    behavior: 'smooth',
-    block: 'start'
-  })
 }
 
 const loadDramas = async () => {

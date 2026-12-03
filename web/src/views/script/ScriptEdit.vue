@@ -13,7 +13,7 @@
             </span>
           </button>
 
-          <nav class="stage-nav" aria-label="主导航">
+          <nav v-scroll-active-tab class="stage-nav" aria-label="主导航">
             <button
               v-for="item in navItems"
               :key="item.label"
@@ -21,29 +21,18 @@
               class="stage-nav__item"
               :class="{ 'stage-nav__item--active': item.active }"
               :style="{ width: item.width }"
+              :aria-current="item.active ? 'page' : undefined"
               @click="handleNavClick(item.path)"
             >
               {{ item.label }}
             </button>
           </nav>
         </div>
-
-        <div class="stage-header__right">
-          <button type="button" class="header-icon-button" aria-label="通知">
-            <img :src="bellIcon" alt="" />
-            <span class="header-icon-button__dot"></span>
-          </button>
-        </div>
       </div>
     </header>
 
-    <main class="script-stage-main">
+    <main class="script-stage-main" aria-label="脚本/分镜">
       <div class="script-stage-shell">
-        <section class="script-stage-hero">
-          <h1>营销脚本与分镜生成</h1>
-          <p>AI生成多语种营销脚本与可视化分镜，为内容创作做好准备</p>
-        </section>
-
         <section class="script-stage-grid">
           <aside class="language-panel">
             <div class="language-panel__title">
@@ -315,11 +304,11 @@
 </template>
 
 <script setup lang="ts">
+import { getWorkbenchNav, vScrollActiveTab } from '@/utils/workbenchNavigation'
 import { computed, onMounted, reactive, ref } from 'vue'
 import { ElMessage } from 'element-plus'
 import { useRoute, useRouter } from 'vue-router'
 import { dramaAPI } from '@/api/drama'
-import bellIcon from '@/assets/product-entry/bell.svg'
 import ctaArrowIcon from '@/assets/product-entry/arrow-right.svg'
 import type { Drama, Episode } from '@/types/drama'
 import {
@@ -482,30 +471,14 @@ const workspaceStorageKey = computed(
   () => `${WORKSPACE_STORAGE_PREFIX}${episodeId.value || String(route.params.id || route.name || 'draft')}`
 )
 
-const navItems = computed(() => [
-  { label: '工作台', path: '/dramas', active: false, width: '66px' },
-  { label: '商品录入', path: '/dramas/create', active: false, width: '80px' },
-  { label: '合规分析', path: '/compliance', active: false, width: '80px' },
-  {
-    label: '脚本/分镜',
-    path: flowContext.value ? buildEpisodeStagePath('script', flowContext.value) : '/workspace/script',
-    active: true,
-    width: '92px'
-  },
-  {
-    label: '内容创作',
-    path: flowContext.value ? buildEpisodeStagePath('generation', flowContext.value) : '/workspace/content',
-    active: false,
-    width: '80px'
-  },
-  {
-    label: '视频剪辑',
-    path: flowContext.value ? buildEpisodeStagePath('timeline', flowContext.value) : '/workspace/timeline',
-    active: false,
-    width: '80px'
-  },
-  { label: '数据分析', path: '/analytics', active: false, width: '80px' }
-])
+const navItems = computed(() => {
+  const context = flowContext.value
+  return getWorkbenchNav('/workspace/script', context ? {
+    '/workspace/script': buildEpisodeStagePath('script', context),
+    '/workspace/content': buildEpisodeStagePath('generation', context),
+    '/workspace/timeline': buildEpisodeStagePath('timeline', context)
+  } : {})
+})
 
 const originalTitle = ref(DEFAULT_TITLE)
 const originalDescription = ref(DEFAULT_DESCRIPTION)
@@ -1096,42 +1069,6 @@ onMounted(async () => {
   background: linear-gradient(90deg, rgba(6, 182, 212, 0.1) 0%, rgba(124, 58, 237, 0.1) 100%);
 }
 
-.stage-header__right {
-  display: flex;
-  align-items: center;
-  gap: 16px;
-  flex-shrink: 0;
-}
-
-.header-icon-button {
-  position: relative;
-  width: 36px;
-  height: 36px;
-  border: none;
-  border-radius: 12px;
-  background: transparent;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  cursor: pointer;
-}
-
-.header-icon-button img {
-  width: 20px;
-  height: 20px;
-  display: block;
-}
-
-.header-icon-button__dot {
-  position: absolute;
-  top: 6px;
-  right: 6px;
-  width: 8px;
-  height: 8px;
-  border-radius: 999px;
-  background: #f97316;
-}
-
 
 .script-stage-main {
   width: min(100%, 1075px);
@@ -1145,26 +1082,6 @@ onMounted(async () => {
   display: flex;
   flex-direction: column;
   gap: 32px;
-}
-
-.script-stage-hero {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.script-stage-hero h1 {
-  font-family: var(--stage-heading-font);
-  font-size: 30px;
-  line-height: 36px;
-  font-weight: 700;
-  color: #0a2463;
-}
-
-.script-stage-hero p {
-  font-size: 16px;
-  line-height: 24px;
-  color: #45556c;
 }
 
 .script-stage-grid {
@@ -1816,24 +1733,11 @@ onMounted(async () => {
 
 @media (max-width: 720px) {
   .stage-header__inner {
-    min-height: 64px;
-    height: auto;
-    padding: 10px 16px;
-    flex-direction: column;
-    align-items: flex-start;
-  }
-
-  .stage-header__left,
-  .stage-header__right {
-    width: 100%;
-  }
-
-  .stage-header__right {
-    justify-content: space-between;
+    padding-inline: 16px;
   }
 
   .script-stage-main {
-    padding: 132px 16px 40px;
+    padding: 92px 16px 40px;
   }
 
   .feature-columns,

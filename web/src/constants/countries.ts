@@ -276,3 +276,6 @@ export const ALL_COUNTRIES: CountryOption[] = COUNTRY_DATA.map((country) => {
     searchText: `${name} ${country.name} ${country.code}`.toLowerCase(),
   }
 })
+
+export const formatMarkets = (codes: string[]) =>
+  codes.map(code => ALL_COUNTRIES.find(country => country.code === code)?.name || code).join('、')

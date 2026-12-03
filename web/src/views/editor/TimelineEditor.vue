@@ -13,13 +13,14 @@
             </span>
           </button>
 
-          <nav class="video-editor-nav" aria-label="主导航">
+          <nav v-scroll-active-tab class="video-editor-nav" aria-label="主导航">
             <button
               v-for="item in navItems"
               :key="item.label"
               type="button"
               class="video-editor-nav__item"
               :class="{ 'video-editor-nav__item--active': item.active }"
+              :aria-current="item.active ? 'page' : undefined"
               :style="{ width: item.width }"
               @click="handleNavClick(item.path)"
             >
@@ -27,23 +28,11 @@
             </button>
           </nav>
         </div>
-
-        <div class="video-editor-header__right">
-          <button type="button" class="header-icon-button" aria-label="通知">
-            <img :src="bellIcon" alt="" />
-            <span class="header-icon-button__dot"></span>
-          </button>
-        </div>
       </div>
     </header>
 
-    <main class="video-editor-main">
+    <main class="video-editor-main" aria-label="视频剪辑">
       <div class="video-editor-shell">
-        <section class="video-editor-hero">
-          <h1>视频剪辑与成片输出</h1>
-          <p>智能拼接图片、视频、数字人内容，AI优化剪辑，一键输出成片</p>
-        </section>
-
         <section v-if="hasLiveTimeline" class="video-editor-live" v-loading="liveLoading">
           <div class="video-editor-live__header">
             <div class="video-editor-live__copy">
@@ -368,12 +357,12 @@
 </template>
 
 <script setup lang="ts">
+import { getWorkbenchNav, vScrollActiveTab } from '@/utils/workbenchNavigation'
 import { computed, onMounted, ref } from 'vue'
 import { ElMessage } from 'element-plus'
 import { useRoute, useRouter } from 'vue-router'
 import { assetAPI } from '@/api/asset'
 import { dramaAPI } from '@/api/drama'
-import bellIcon from '@/assets/product-entry/bell.svg'
 import ctaArrowIcon from '@/assets/product-entry/arrow-right.svg'
 import VideoTimelineEditor from '@/components/editor/VideoTimelineEditor.vue'
 import type { Asset } from '@/types/asset'
@@ -498,25 +487,13 @@ const hasLiveTimeline = computed(
   () => Boolean(flowContext.value?.dramaId && flowContext.value?.episodeId && flowContext.value?.episodeNumber)
 )
 
-const navItems = computed(() => [
-  { label: '工作台', path: '/dramas', active: false, width: '66px' },
-  { label: '商品录入', path: '/dramas/create', active: false, width: '80px' },
-  { label: '合规分析', path: '/compliance', active: false, width: '80px' },
-  {
-    label: '脚本/分镜',
-    path: flowContext.value ? buildEpisodeStagePath('script', flowContext.value) : '/workspace/script',
-    active: false,
-    width: '92px'
-  },
-  {
-    label: '内容创作',
-    path: flowContext.value ? buildEpisodeStagePath('generation', flowContext.value) : '/workspace/content',
-    active: false,
-    width: '80px'
-  },
-  { label: '视频剪辑', path: '/workspace/timeline', active: true, width: '80px' },
-  { label: '数据分析', path: '/analytics', active: false, width: '80px' }
-])
+const navItems = computed(() => {
+  const context = flowContext.value
+  return getWorkbenchNav('/workspace/timeline', context ? {
+    '/workspace/script': buildEpisodeStagePath('script', context),
+    '/workspace/content': buildEpisodeStagePath('generation', context)
+  } : {})
+})
 
 const currentPreviewTime = computed(() => {
   const totalSeconds = 45
@@ -757,13 +734,9 @@ onMounted(async () => {
   gap: 20px;
 }
 
-.video-editor-header__left,
-.video-editor-header__right {
+.video-editor-header__left {
   display: flex;
   align-items: center;
-}
-
-.video-editor-header__left {
   gap: 32px;
   min-width: 0;
   flex: 1;
@@ -825,6 +798,8 @@ onMounted(async () => {
 
 .video-editor-nav {
   display: inline-flex;
+  overflow-x: auto;
+  scrollbar-width: none;
   align-items: center;
   gap: 4px;
   min-width: 0;
@@ -872,36 +847,6 @@ onMounted(async () => {
   background: rgba(241, 245, 249, 0.95);
 }
 
-.video-editor-header__right {
-  gap: 16px;
-  flex-shrink: 0;
-}
-
-.header-icon-button {
-  width: 36px;
-  height: 36px;
-  border: none;
-  background: transparent;
-  position: relative;
-  border-radius: 12px;
-  cursor: pointer;
-}
-
-.header-icon-button img {
-  width: 20px;
-  height: 20px;
-}
-
-.header-icon-button__dot {
-  position: absolute;
-  top: 6px;
-  right: 5px;
-  width: 8px;
-  height: 8px;
-  border-radius: 999px;
-  background: #f97316;
-}
-
 .video-editor-main {
   padding-top: 104px;
   padding-bottom: 72px;
@@ -911,29 +856,6 @@ onMounted(async () => {
   width: min(100%, 1075px);
   margin: 0 auto;
   padding: 0 32px;
-}
-
-.video-editor-hero {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  margin-bottom: 32px;
-}
-
-.video-editor-hero h1 {
-  margin: 0;
-  font-family: var(--video-heading-font);
-  font-size: 30px;
-  line-height: 36px;
-  font-weight: 700;
-  color: #0a2463;
-}
-
-.video-editor-hero p {
-  margin: 0;
-  font-size: 16px;
-  line-height: 24px;
-  color: #45556c;
 }
 
 .video-editor-live {
@@ -1688,19 +1610,12 @@ onMounted(async () => {
     padding-right: 20px;
   }
 
-  .video-editor-nav {
-    display: none;
-  }
-
   .video-editor-grid {
     grid-template-columns: 1fr;
   }
 }
 
 @media (max-width: 820px) {
-  .video-editor-header__right {
-    display: none;
-  }
 
   .export-grid {
     grid-template-columns: 1fr;
@@ -1726,11 +1641,6 @@ onMounted(async () => {
   .video-editor-shell {
     padding-left: 16px;
     padding-right: 16px;
-  }
-
-  .video-editor-hero h1 {
-    font-size: 26px;
-    line-height: 32px;
   }
 
   .editor-card,

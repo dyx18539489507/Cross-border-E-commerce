@@ -13,13 +13,14 @@
             </span>
           </button>
 
-          <nav class="creation-nav" aria-label="主导航">
+          <nav v-scroll-active-tab class="creation-nav" aria-label="主导航">
             <button
               v-for="item in navItems"
               :key="item.label"
               type="button"
               class="creation-nav__item"
               :class="{ 'creation-nav__item--active': item.active }"
+              :aria-current="item.active ? 'page' : undefined"
               :style="{ width: item.width }"
               @click="handleNavClick(item.path)"
             >
@@ -27,23 +28,11 @@
             </button>
           </nav>
         </div>
-
-        <div class="creation-header__right">
-          <button type="button" class="header-icon-button" aria-label="通知">
-            <img :src="bellIcon" alt="" />
-            <span class="header-icon-button__dot"></span>
-          </button>
-        </div>
       </div>
     </header>
 
-    <main class="content-creation-main">
+    <main class="content-creation-main" aria-label="内容创作">
       <div class="content-creation-shell">
-        <section class="creation-hero">
-          <h1>多模态内容创作工作台</h1>
-          <p>AI生成商品图片、短视频片段、数字人口播，自由组合输出成片</p>
-        </section>
-
         <section class="creation-mode-row" aria-label="创作模式">
           <button
             v-for="mode in creationModes"
@@ -266,12 +255,12 @@
 </template>
 
 <script setup lang="ts">
+import { getWorkbenchNav, vScrollActiveTab } from '@/utils/workbenchNavigation'
 import { computed, onMounted, ref } from 'vue'
 import { ElMessage } from 'element-plus'
 import { useRoute, useRouter } from 'vue-router'
 import { imageAPI } from '@/api/image'
 import { videoAPI } from '@/api/video'
-import bellIcon from '@/assets/product-entry/bell.svg'
 import ctaArrowIcon from '@/assets/product-entry/arrow-right.svg'
 import {
   buildEpisodeStagePath,
@@ -359,25 +348,13 @@ const selectedFormats = ref<FormatKey[]>(['image', 'video', 'avatar'])
 const episodeId = computed(() => String(route.params.id || route.query.id || 'draft'))
 const workspaceStorageKey = computed(() => `${WORKSPACE_STORAGE_PREFIX}${episodeId.value}`)
 
-const navItems = computed(() => [
-  { label: '工作台', path: '/dramas', active: false, width: '66px' },
-  { label: '商品录入', path: '/dramas/create', active: false, width: '80px' },
-  { label: '合规分析', path: '/compliance', active: false, width: '80px' },
-  {
-    label: '脚本/分镜',
-    path: flowContext.value ? buildEpisodeStagePath('script', flowContext.value) : '/workspace/script',
-    active: false,
-    width: '92px'
-  },
-  { label: '内容创作', path: '/workspace/content', active: true, width: '80px' },
-  {
-    label: '视频剪辑',
-    path: flowContext.value ? buildEpisodeStagePath('timeline', flowContext.value) : '/workspace/timeline',
-    active: false,
-    width: '80px'
-  },
-  { label: '数据分析', path: '/analytics', active: false, width: '80px' }
-])
+const navItems = computed(() => {
+  const context = flowContext.value
+  return getWorkbenchNav('/workspace/content', context ? {
+    '/workspace/script': buildEpisodeStagePath('script', context),
+    '/workspace/timeline': buildEpisodeStagePath('timeline', context)
+  } : {})
+})
 
 const previewImageCount = computed(() => {
   if (remoteImageCount.value > 0) return remoteImageCount.value
@@ -575,23 +552,16 @@ onMounted(async () => {
   gap: 18px;
 }
 
-.creation-header__left,
-.creation-header__right {
+.creation-header__left {
   display: flex;
   align-items: center;
-}
-
-.creation-header__left {
   min-width: 0;
   flex: 1 1 auto;
   gap: 32px;
 }
 
-.creation-header__right {
-  gap: 12px;
-}
-
 .brand-link {
+  flex-shrink: 0;
   border: none;
   background: transparent;
   display: inline-flex;
@@ -701,39 +671,6 @@ onMounted(async () => {
   background: rgba(241, 245, 249, 0.92);
 }
 
-.header-icon-button {
-  border: 1px solid rgba(226, 232, 240, 0.9);
-  background: rgba(255, 255, 255, 0.94);
-  box-shadow: 0 10px 24px rgba(15, 23, 42, 0.06);
-}
-
-.header-icon-button {
-  position: relative;
-  width: 44px;
-  height: 44px;
-  border-radius: 16px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  cursor: pointer;
-}
-
-.header-icon-button img {
-  width: 20px;
-  height: 20px;
-}
-
-.header-icon-button__dot {
-  position: absolute;
-  top: 11px;
-  right: 11px;
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: linear-gradient(135deg, #fb7185, #f97316);
-  box-shadow: 0 0 0 4px rgba(251, 113, 133, 0.12);
-}
-
 .content-creation-main {
   padding: 104px 0 72px;
 }
@@ -742,29 +679,6 @@ onMounted(async () => {
   width: min(100%, 1384px);
   margin: 0 auto;
   padding: 0 32px;
-}
-
-.creation-hero {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  margin-bottom: 32px;
-}
-
-.creation-hero h1 {
-  margin: 0;
-  font-family: var(--creation-heading-font);
-  font-size: 30px;
-  line-height: 36px;
-  font-weight: 700;
-  color: #0a2463;
-}
-
-.creation-hero p {
-  margin: 0;
-  font-size: 16px;
-  line-height: 24px;
-  color: #45556c;
 }
 
 .creation-mode-row {
@@ -1382,10 +1296,6 @@ onMounted(async () => {
     padding-right: 20px;
   }
 
-  .creation-nav {
-    display: none;
-  }
-
   .workspace-grid {
     grid-template-columns: 1fr;
   }
@@ -1407,18 +1317,9 @@ onMounted(async () => {
     gap: 12px;
   }
 
-  .creation-header__right {
-    display: none;
-  }
-
   .content-creation-main {
     padding-top: 92px;
     padding-bottom: 48px;
-  }
-
-  .creation-hero h1 {
-    font-size: 26px;
-    line-height: 32px;
   }
 
   .creation-mode-row,

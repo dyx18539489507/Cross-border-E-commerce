@@ -265,6 +265,7 @@
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref } from 'vue'
 import { ElMessage } from 'element-plus'
+import { getPlatformLabel } from '@/utils/distributionLabels'
 import { distributionAPI } from '@/api/distribution'
 import type {
   DistributionPlatform,
@@ -483,15 +484,6 @@ const removeTarget = async (targetId: number) => {
 
 const hasConnectedPlatform = (platform: DistributionPlatform) => {
   return connectedPlatforms.value.includes(platform)
-}
-
-const getPlatformLabel = (platform: string) => {
-  const labels: Record<string, string> = {
-    pinterest: 'Pinterest',
-    reddit: 'Reddit',
-    discord: 'Discord'
-  }
-  return labels[platform] || platform
 }
 
 const getProfileStatusText = (status?: UploadPostProfile['status']) => {

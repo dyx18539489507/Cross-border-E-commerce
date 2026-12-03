@@ -2,7 +2,7 @@
 import { computed } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
-import bellIcon from '../../assets/workbench/bell.svg'
+import WorkbenchPage from '@/components/common/WorkbenchPage.vue'
 import overviewBagIcon from '../../assets/workbench/overview-bag.svg'
 import overviewComplianceIcon from '../../assets/workbench/overview-compliance.svg'
 import overviewMarketIcon from '../../assets/workbench/overview-market.svg'
@@ -17,12 +17,6 @@ import taskDoneIcon from '../../assets/workbench/task-done.svg'
 import taskPendingIcon from '../../assets/workbench/task-pending.svg'
 import taskProgressIcon from '../../assets/workbench/task-progress.svg'
 import trendNoteIcon from '../../assets/workbench/trend-note.svg'
-
-type NavItem = {
-  label: string
-  path?: string
-  width: number
-}
 
 type GradientCard = {
   label: string
@@ -51,17 +45,6 @@ type TaskItem = {
 
 const router = useRouter()
 const route = useRoute()
-const brandLogo = '/logo_circle.png'
-
-const navigationItems: NavItem[] = [
-  { label: '工作台', path: '/dramas', width: 66 },
-  { label: '商品录入', path: '/dramas/create', width: 80 },
-  { label: '合规分析', path: '/compliance', width: 80 },
-  { label: '脚本/分镜', path: '/workspace/script', width: 92 },
-  { label: '内容创作', path: '/workspace/content', width: 80 },
-  { label: '视频剪辑', path: '/workspace/timeline', width: 80 },
-  { label: '数据分析', path: '/analytics', width: 80 }
-]
 
 const overviewCards: GradientCard[] = [
   {
@@ -112,6 +95,12 @@ const quickActions: QuickAction[] = [
     icon: quickVideoIcon,
     path: '/workspace/content',
     gradient: 'linear-gradient(135deg, #ff6900 0%, #fb2c36 100%)'
+  },
+  {
+    label: '发布中心',
+    icon: overviewMarketIcon,
+    path: '/publish',
+    gradient: 'linear-gradient(135deg, #615fff 0%, #7c3aed 100%)'
   },
   {
     label: '数据分析',
@@ -218,63 +207,15 @@ function navigateTo(path?: string) {
   router.push(path)
 }
 
-function isActive(path?: string) {
-  return path === route.path
-}
 </script>
 
 <template>
-  <div class="workbench-page">
-    <div class="workbench-page__mesh" aria-hidden="true"></div>
-
-    <header class="workbench-header">
-      <div class="workbench-header__inner">
-        <div class="workbench-header__left">
-          <button type="button" class="brand-button" @click="navigateTo('/dramas')">
-            <span class="brand-button__mark">
-              <img :src="brandLogo" alt="" />
-            </span>
-            <span class="brand-button__copy">
-              <strong>数字丝路</strong>
-              <small>Digital Silk Road</small>
-            </span>
-          </button>
-
-          <nav class="workbench-nav" aria-label="工作台导航">
-            <button
-              v-for="item in navigationItems"
-              :key="item.label"
-              type="button"
-              class="workbench-nav__item"
-              :class="{ 'workbench-nav__item--active': isActive(item.path) }"
-              :style="{ width: `${item.width}px` }"
-              @click="navigateTo(item.path)"
-            >
-              {{ item.label }}
-            </button>
-          </nav>
-        </div>
-
-        <div class="workbench-header__actions">
-          <button type="button" class="icon-button" aria-label="消息提醒">
-            <img :src="bellIcon" alt="" />
-            <span class="icon-button__dot"></span>
-          </button>
-        </div>
-      </div>
-    </header>
-
-    <main class="workbench-main">
-      <section class="page-title" data-node-id="1:6">
-        <h1>工作台总览</h1>
-        <p>欢迎回来！这是您的业务概览</p>
-      </section>
-
+  <WorkbenchPage active="/dramas" label="工作台">
       <section class="overview-grid" data-node-id="1:11">
         <article
           v-for="card in overviewCards"
           :key="card.label"
-          class="overview-card"
+          class="workbench-card overview-card"
         >
           <div class="overview-card__top">
             <span class="overview-card__icon" :style="{ backgroundImage: card.gradient }">
@@ -299,7 +240,7 @@ function isActive(path?: string) {
             v-for="action in quickActions"
             :key="action.label"
             type="button"
-            class="quick-card"
+            class="workbench-card quick-card"
             @click="navigateTo(action.path)"
           >
             <span class="quick-card__icon" :style="{ backgroundImage: action.gradient }">
@@ -311,7 +252,7 @@ function isActive(path?: string) {
       </section>
 
       <section class="analytics-grid" data-node-id="1:116">
-        <article class="chart-card">
+        <article class="workbench-card chart-card">
           <h2>本周活动统计</h2>
 
           <div class="chart-frame">
@@ -374,7 +315,7 @@ function isActive(path?: string) {
           </div>
         </article>
 
-        <article class="chart-card">
+        <article class="workbench-card chart-card">
           <h2>转化率趋势</h2>
 
           <div class="chart-frame">
@@ -434,7 +375,7 @@ function isActive(path?: string) {
         </article>
       </section>
 
-      <section class="tasks-card" data-node-id="1:285">
+      <section class="workbench-card tasks-card" data-node-id="1:285">
         <div class="tasks-card__header">
           <h2>最近任务</h2>
           <button type="button" class="tasks-card__all">
@@ -460,257 +401,15 @@ function isActive(path?: string) {
           </article>
         </div>
       </section>
-    </main>
-  </div>
+  </WorkbenchPage>
 </template>
 
 <style scoped>
-.workbench-page {
-  --wb-navy: #0a2463;
-  --wb-text: #45556c;
-  --wb-text-strong: #314158;
-  --wb-text-soft: #62748e;
-  --wb-line: #e2e8f0;
-  --wb-card: #ffffff;
-  --wb-surface: #f8fafc;
-  --wb-cyan: #06b6d4;
-  --wb-orange: #f97316;
-  --wb-green: #10b981;
-  position: relative;
-  min-height: 100vh;
-  background:
-    radial-gradient(circle at left top, rgba(6, 182, 212, 0.07), transparent 34%),
-    radial-gradient(circle at right top, rgba(124, 58, 237, 0.06), transparent 28%),
-    linear-gradient(180deg, #f8fbff 0%, #ffffff 34%);
-  color: var(--wb-text-strong);
-  font-family: "IBM Plex Sans", "Noto Sans SC", "PingFang SC", "Microsoft YaHei", sans-serif;
-}
-
-.workbench-page__mesh {
-  pointer-events: none;
-  position: absolute;
-  inset: 64px 0 0;
-  background-image:
-    linear-gradient(rgba(186, 230, 253, 0.32) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(186, 230, 253, 0.32) 1px, transparent 1px);
-  background-position: center top;
-  background-size: 76px 76px;
-  mask-image: linear-gradient(180deg, rgba(255, 255, 255, 0.96), rgba(255, 255, 255, 0.28));
-  opacity: 0.36;
-}
-
-.workbench-header {
-  position: relative;
-  z-index: 2;
-  background: #ffffff;
-  border-bottom: 1px solid var(--wb-line);
-}
-
-.workbench-header__inner {
-  box-sizing: border-box;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  height: 64px;
-  width: min(1075px, 100%);
-  margin: 0 auto;
-  padding: 0 24px;
-}
-
-.workbench-header__left {
-  display: flex;
-  align-items: center;
-  gap: 32px;
-  min-width: 0;
-}
-
-.brand-button {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  border: 0;
-  background: transparent;
-  padding: 0;
-  cursor: pointer;
-}
-
-.brand-button__mark {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 36px;
-  height: 36px;
-  border-radius: 12px;
-  background: linear-gradient(135deg, #0a2463 0%, #06b6d4 50%, #7c3aed 100%);
-  box-shadow: 0 8px 16px rgba(10, 36, 99, 0.18);
-}
-
-.brand-button__mark img {
-  width: 20px;
-  height: 20px;
-}
-
-.brand-button__text {
-  color: var(--wb-navy);
-  font-size: 16px;
-  line-height: 24px;
-  font-weight: 700;
-  white-space: nowrap;
-}
-
-.brand-button__copy {
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-}
-
-.brand-button__copy strong {
-  color: var(--wb-navy);
-  font-size: 16px;
-  font-weight: 700;
-  line-height: 22px;
-  white-space: nowrap;
-}
-
-.brand-button__copy small {
-  color: var(--wb-text-soft);
-  font-size: 11px;
-  line-height: 14px;
-  white-space: nowrap;
-}
-
-.workbench-nav {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  min-width: 0;
-}
-
-.workbench-nav__item {
-  box-sizing: border-box;
-  flex: 0 0 auto;
-  min-width: 0;
-  height: 32px;
-  padding: 0 12px;
-  border: 0;
-  border-radius: 12px;
-  background: transparent;
-  color: var(--wb-text);
-  font-size: 14px;
-  line-height: 20px;
-  font-weight: 500;
-  white-space: nowrap;
-  cursor: pointer;
-  transition: background-color 0.2s ease, color 0.2s ease;
-}
-
-.brand-button__mark {
-  width: 44px;
-  height: 44px;
-  padding: 4px;
-  border-radius: 16px;
-  background: rgba(255, 255, 255, 0.96);
-  border: 1px solid rgba(226, 232, 240, 0.92);
-  box-shadow: 0 12px 28px -18px rgba(15, 23, 42, 0.34);
-}
-
-.brand-button__mark img {
-  width: 100%;
-  height: 100%;
-  object-fit: contain;
-  border-radius: 999px;
-}
-
-.workbench-nav__item:hover {
-  background: rgba(6, 182, 212, 0.08);
-  color: var(--wb-navy);
-}
-
-.workbench-nav__item--active {
-  background: linear-gradient(90deg, rgba(6, 182, 212, 0.1) 0%, rgba(124, 58, 237, 0.1) 100%);
-  color: var(--wb-navy);
-}
-
-.workbench-header__actions {
-  display: flex;
-  align-items: center;
-  gap: 16px;
-  flex-shrink: 0;
-}
-
-.icon-button {
-  position: relative;
-  width: 36px;
-  height: 36px;
-  border: 0;
-  border-radius: 12px;
-  background: transparent;
-  cursor: pointer;
-}
-
-.icon-button img {
-  width: 20px;
-  height: 20px;
-}
-
-.icon-button__dot {
-  position: absolute;
-  top: 6px;
-  right: 6px;
-  width: 8px;
-  height: 8px;
-  border-radius: 999px;
-  background: var(--wb-orange);
-}
-
-.workbench-main {
-  position: relative;
-  z-index: 1;
-  box-sizing: border-box;
-  width: min(1075px, 100%);
-  margin: 0 auto;
-  padding: 39px 32px 48px;
-}
-
-.page-title {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  margin-bottom: 32px;
-}
-
-.page-title h1 {
-  margin: 0;
-  color: var(--wb-navy);
-  font-family: "Urbanist", "Noto Sans SC", "PingFang SC", sans-serif;
-  font-size: 36px;
-  line-height: 36px;
-  font-weight: 700;
-  letter-spacing: -0.02em;
-}
-
-.page-title p {
-  margin: 0;
-  color: var(--wb-text);
-  font-size: 16px;
-  line-height: 24px;
-  font-weight: 400;
-}
-
 .overview-grid {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 24px;
   margin-bottom: 32px;
-}
-
-.overview-card,
-.quick-card,
-.chart-card,
-.tasks-card {
-  background: var(--wb-card);
-  border: 1px solid var(--wb-line);
-  box-shadow: 0 1px 1px rgba(15, 23, 42, 0.02);
 }
 
 .overview-card {
@@ -789,7 +488,7 @@ function isActive(path?: string) {
 
 .quick-grid {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: 16px;
   margin-top: 16px;
 }
@@ -960,38 +659,9 @@ function isActive(path?: string) {
   .analytics-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
-
-  .workbench-header__inner {
-    gap: 20px;
-  }
-
-  .workbench-header__left {
-    gap: 20px;
-  }
 }
 
 @media (max-width: 860px) {
-  .workbench-page__mesh {
-    inset: 64px 0 0;
-  }
-
-  .workbench-header__inner {
-    flex-wrap: wrap;
-    height: auto;
-    padding-top: 16px;
-    padding-bottom: 16px;
-  }
-
-  .workbench-header__left,
-  .workbench-nav {
-    flex-wrap: wrap;
-  }
-
-  .workbench-main {
-    width: 100%;
-    padding: 32px 16px 40px;
-  }
-
   .overview-grid,
   .quick-grid,
   .analytics-grid {
@@ -1010,11 +680,6 @@ function isActive(path?: string) {
 }
 
 @media (max-width: 640px) {
-  .page-title h1 {
-    font-size: 30px;
-    line-height: 38px;
-  }
-
   .chart-card,
   .tasks-card,
   .overview-card,

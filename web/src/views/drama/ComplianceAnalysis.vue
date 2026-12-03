@@ -13,7 +13,7 @@
             </span>
           </button>
 
-          <nav class="compliance-nav" aria-label="主导航">
+          <nav v-scroll-active-tab class="compliance-nav" aria-label="主导航">
             <button
               v-for="item in navItems"
               :key="item.label"
@@ -28,28 +28,16 @@
             </button>
           </nav>
         </div>
-
-        <div class="compliance-header__right">
-          <button type="button" class="header-icon-button" aria-label="通知">
-            <img :src="bellIcon" alt="" />
-            <span class="header-icon-button__dot"></span>
-          </button>
-        </div>
       </div>
     </header>
 
-    <main class="compliance-main">
+    <main class="compliance-main" aria-label="合规分析">
       <div class="compliance-shell">
-        <section class="compliance-hero">
-          <h1>合规分析报告</h1>
-          <p>基于全球法规数据库的智能合规检测结果</p>
-        </section>
-
         <section class="product-summary-card">
           <div class="product-summary-card__info">
             <div class="product-summary-card__emoji">📱</div>
             <div class="product-summary-card__copy">
-              <h2>{{ reportProduct.title }}</h2>
+              <h1>{{ reportProduct.title }}</h1>
               <p>{{ productSubtitle }}</p>
             </div>
           </div>
@@ -168,17 +156,18 @@
 </template>
 
 <script setup lang="ts">
+import { getWorkbenchNav, vScrollActiveTab } from '@/utils/workbenchNavigation'
 import { computed, onMounted, reactive, ref } from 'vue'
 import { ElMessage } from 'element-plus'
 import { useRouter } from 'vue-router'
 import { dramaAPI } from '@/api/drama'
+import { formatMarkets } from '@/constants/countries'
 import aiSuggestionIcon from '@/assets/compliance-analysis/ai-suggestion.svg'
 import itemInfoIcon from '@/assets/compliance-analysis/item-info.svg'
 import itemWarningIcon from '@/assets/compliance-analysis/item-warning.svg'
 import riskShieldIcon from '@/assets/compliance-analysis/risk-shield.svg'
 import riskWarningIcon from '@/assets/compliance-analysis/risk-warning.svg'
 import sectionDocIcon from '@/assets/compliance-analysis/section-doc.svg'
-import bellIcon from '@/assets/product-entry/bell.svg'
 import ctaArrowIcon from '@/assets/product-entry/arrow-right.svg'
 import { buildCreateDramaPayload } from '@/utils/compliance'
 import { clearCreateDramaDraft, peekCreateDramaDraft } from '@/utils/createDramaDraft'
@@ -210,15 +199,7 @@ const router = useRouter()
 const creatingFlow = ref(false)
 const brandLogo = '/logo_circle.png'
 
-const navItems = [
-  { label: '工作台', path: '/dramas', active: false, width: '66px' },
-  { label: '商品录入', path: '/dramas/create', active: false, width: '80px' },
-  { label: '合规分析', path: '/compliance', active: true, width: '80px' },
-  { label: '脚本/分镜', path: '/workspace/script', active: false, width: '92px' },
-  { label: '内容创作', path: '/workspace/content', active: false, width: '80px' },
-  { label: '视频剪辑', path: '/workspace/timeline', active: false, width: '80px' },
-  { label: '数据分析', path: '/analytics', active: false, width: '80px' }
-] as const
+const navItems = getWorkbenchNav('/compliance')
 
 const reportMeta = reactive({
   detectedAt: '2026-04-18 14:30',
@@ -320,6 +301,13 @@ const restoreDraft = () => {
     return
   }
 
+  const request = peekCreateDramaDraft()
+  if (request) {
+    if (request.title) reportProduct.title = request.title
+    if (request.genre) reportProduct.category = request.genre
+    reportProduct.market = formatMarkets(request.target_country) || '待选择'
+  }
+
   const raw = window.sessionStorage.getItem(PRODUCT_ENTRY_DRAFT_KEY)
   if (!raw) {
     return
@@ -327,8 +315,10 @@ const restoreDraft = () => {
 
   try {
     const draft = JSON.parse(raw) as Partial<ProductEntryDraft>
+    if (request && request.title !== draft.title) return
     if (typeof draft.title === 'string' && draft.title.trim()) {
       reportProduct.title = draft.title.trim()
+      if (!request) reportProduct.market = '待选择'
     }
     if (typeof draft.category === 'string' && draft.category.trim()) {
       reportProduct.category = draft.category.trim()
@@ -874,42 +864,6 @@ onMounted(() => {
   background: linear-gradient(90deg, rgba(6, 182, 212, 0.1) 0%, rgba(124, 58, 237, 0.1) 100%);
 }
 
-.compliance-header__right {
-  display: flex;
-  align-items: center;
-  gap: 16px;
-  flex-shrink: 0;
-}
-
-.header-icon-button {
-  position: relative;
-  width: 36px;
-  height: 36px;
-  border: none;
-  border-radius: 12px;
-  background: transparent;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  cursor: pointer;
-}
-
-.header-icon-button img {
-  width: 20px;
-  height: 20px;
-  display: block;
-}
-
-.header-icon-button__dot {
-  position: absolute;
-  top: 6px;
-  right: 6px;
-  width: 8px;
-  height: 8px;
-  border-radius: 999px;
-  background: #f97316;
-}
-
 .compliance-main {
   width: min(100%, 1075px);
   margin: 0 auto;
@@ -922,27 +876,6 @@ onMounted(() => {
   gap: 32px;
   width: min(100%, 1011px);
   margin: 0 auto;
-}
-
-.compliance-hero {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.compliance-hero h1 {
-  font-family: var(--compliance-heading-font);
-  font-size: 30px;
-  line-height: 36px;
-  font-weight: 700;
-  color: #0a2463;
-}
-
-.compliance-hero p {
-  font-family: var(--compliance-body-font);
-  font-size: 16px;
-  line-height: 24px;
-  color: #45556c;
 }
 
 .product-summary-card,
@@ -1004,7 +937,8 @@ onMounted(() => {
   gap: 0;
 }
 
-.product-summary-card__copy h2 {
+.product-summary-card__copy h1 {
+  margin: 0;
   font-family: var(--compliance-heading-font);
   font-size: 20px;
   line-height: 28px;
@@ -1461,33 +1395,15 @@ onMounted(() => {
 
 @media (max-width: 720px) {
   .compliance-header__inner {
-    height: auto;
-    min-height: 64px;
-    padding: 10px 16px;
-    align-items: flex-start;
-    flex-direction: column;
-  }
-
-  .compliance-header__left,
-  .compliance-header__right {
-    width: 100%;
-  }
-
-  .compliance-header__right {
-    justify-content: space-between;
+    padding-inline: 16px;
   }
 
   .compliance-main {
-    padding: 132px 16px 40px;
+    padding: 92px 16px 40px;
   }
 
   .compliance-shell {
     gap: 24px;
-  }
-
-  .compliance-hero h1 {
-    font-size: 28px;
-    line-height: 34px;
   }
 
   .product-summary-card,

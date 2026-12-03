@@ -35,11 +35,6 @@
     <main class="landing-main">
       <section ref="heroSection" data-section="home" class="landing-section hero-section">
         <div class="landing-shell landing-shell--narrow hero-section__inner">
-          <div class="hero-section__badge">
-            <img :src="heroBadge" alt="" aria-hidden="true" class="hero-section__badge-icon" />
-            <span>AI 驱动的跨境电商一体化平台</span>
-          </div>
-
           <h1 class="hero-section__title">
             <span class="hero-section__title-top">数字丝路</span>
             <span class="hero-section__title-bottom">智启全球市场</span>
@@ -288,7 +283,6 @@ import featureCompliance from '@/assets/landing/feature-compliance.svg'
 import featureLocalization from '@/assets/landing/feature-localization.svg'
 import featureMultimodal from '@/assets/landing/feature-multimodal.svg'
 import heroArrow from '@/assets/landing/hero-arrow.svg'
-import heroBadge from '@/assets/landing/hero-badge.svg'
 import ratingStar from '@/assets/landing/rating-star.svg'
 
 type SectionKey = 'home' | 'about'
@@ -903,7 +897,7 @@ onBeforeUnmount(() => {
 }
 
 .hero-section {
-  padding: 128px 0 80px;
+  padding: clamp(48px, 6vw, 80px) 0 80px;
 }
 
 .hero-section__inner {
@@ -913,29 +907,8 @@ onBeforeUnmount(() => {
   text-align: center;
 }
 
-.hero-section__badge {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  min-height: 38px;
-  padding: 8px 16px;
-  border-radius: 999px;
-  border: 1px solid rgba(6, 182, 212, 0.2);
-  background: linear-gradient(90deg, rgba(6, 182, 212, 0.1) 0%, rgba(124, 58, 237, 0.1) 100%);
-  color: #06b6d4;
-  font-family: 'IBM Plex Sans', 'Noto Sans SC', sans-serif;
-  font-size: 14px;
-  line-height: 20px;
-  font-weight: 700;
-}
-
-.hero-section__badge-icon {
-  width: 16px;
-  height: 16px;
-}
-
 .hero-section__title {
-  margin-top: 24px;
+  margin: 0;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -2012,15 +1985,6 @@ onBeforeUnmount(() => {
 
   .landing-button--compact {
     padding-inline: 16px;
-  }
-
-  .hero-section {
-    padding-top: 88px;
-  }
-
-  .hero-section__badge {
-    font-size: 12px;
-    line-height: 16px;
   }
 
   .hero-section__title {

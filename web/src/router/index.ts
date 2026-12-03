@@ -42,7 +42,11 @@ const routes: RouteRecordRaw[] = [
     component: () => import('../views/drama/WorkbenchDashboard.vue')
   },
   {
-    path: '/dramas/create',
+    path: '/dramas/create/market',
+    redirect: '/dramas/create/details'
+  },
+  {
+    path: '/dramas/create/:step(details|complete)?',
     name: 'DramaCreate',
     component: () => import('../views/drama/DramaCreate.vue')
   },
@@ -50,6 +54,11 @@ const routes: RouteRecordRaw[] = [
     path: '/compliance',
     name: 'ComplianceAnalysis',
     component: () => import('../views/drama/ComplianceAnalysis.vue')
+  },
+  {
+    path: '/publish',
+    name: 'PublishCenter',
+    component: () => import('../views/drama/PublishCenter.vue')
   },
   {
     path: '/analytics',
